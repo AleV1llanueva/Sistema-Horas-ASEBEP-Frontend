@@ -89,6 +89,10 @@ export async function apiFetch(
         options.headers,
     )
 
+    const tokenEnviado = Boolean(
+        obtenerTokenAcceso(),
+    )
+
     let response
 
     try {
@@ -108,7 +112,24 @@ export async function apiFetch(
         )
     }
 
-    // Un 401 indica que el token no existe, es invalido o esta vencido
+    /*
+     * Un 401 indica que el token no existe, es inválido o está vencido.
+     *
+     * El login también responde 401 (credenciales incorrectas, cuenta
+     * inactiva), pero en ese caso no hay sesión previa: se conserva el
+     * `detail` de FastAPI para que Login muestre el motivo real. Cuando sí
+     * había token, la sesión expiró y se informa antes de revisar el
+     * content-type, para no culpar a la configuración del backend.
+     */
+    if (response.status === 401 && tokenEnviado) {
+        invalidarSesion()
+
+        throw new ApiError(
+            'Tu sesión expiró. Inicia sesión nuevamente.',
+            401,
+        )
+    }
+
     if (response.status === 401) {
         invalidarSesion()
     }
