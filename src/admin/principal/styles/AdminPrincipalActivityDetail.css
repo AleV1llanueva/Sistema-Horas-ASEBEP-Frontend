@@ -1961,3 +1961,223 @@
     transition: none;
   }
 }
+
+/* AGREGAR ESTUDIANTE A UNA ACTIVIDAD FINALIZADA */
+.admin-activity-detail-students__tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.admin-activity-detail-students__add {
+  min-height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 13px;
+  color: var(--admin-blue);
+  border:
+    1px solid #bcd9ea;
+  border-radius: 8px;
+  background: #eaf5fb;
+  font: inherit;
+  font-size: var(--admin-text-xs);
+  font-weight: 800;
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms ease;
+}
+
+.admin-activity-detail-students__add:hover:not(
+  :disabled
+) {
+  border-color: #9ccbe2;
+  background: #dceffa;
+  box-shadow:
+    0 7px 16px
+    rgb(11 86 136 / 12%);
+  transform: translateY(-1px);
+}
+
+.admin-activity-detail-students__add svg {
+  width: 16px;
+  height: 16px;
+}
+
+.admin-activity-detail-picker {
+  width:
+    min(calc(100vw - 32px), 560px);
+  max-height:
+    min(82vh, 620px);
+  display: flex;
+  flex-direction: column;
+  padding: 22px;
+  overflow: hidden;
+}
+
+.admin-activity-detail-picker__heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-activity-detail-picker__heading
+  .admin-activity-detail-dialog__icon {
+  margin-bottom: 12px;
+}
+
+.admin-activity-detail-picker__close {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--admin-muted);
+  border:
+    1px solid var(--admin-border);
+  border-radius: 8px;
+  background: var(--admin-white);
+  cursor: pointer;
+  transition:
+    color 150ms ease,
+    background 150ms ease;
+}
+
+.admin-activity-detail-picker__close:hover {
+  color: var(--admin-text);
+  background: #f3f7fa;
+}
+
+.admin-activity-detail-picker__close svg {
+  width: 17px;
+  height: 17px;
+}
+
+.admin-activity-detail-picker
+  .admin-activity-detail-dialog__description {
+  margin-top: 7px;
+}
+
+.admin-activity-detail-picker__search {
+  margin-top: 15px;
+  margin-bottom: 12px;
+}
+
+.admin-activity-detail-picker__list {
+  min-height: 90px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 3px;
+}
+
+.admin-activity-detail-picker__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border:
+    1px solid #e1e8ed;
+  border-radius: 9px;
+  background: #f8fafb;
+}
+
+.admin-activity-detail-picker__identity {
+  min-width: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-activity-detail-picker__identity strong {
+  overflow: hidden;
+  color: var(--admin-text);
+  font-size: var(--admin-text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-activity-detail-picker__identity small {
+  overflow: hidden;
+  color: var(--admin-muted);
+  font-size: 0.68rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-activity-detail-picker__add {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: 6px;
+  padding: 0 11px;
+  color: var(--admin-white);
+  border:
+    1px solid var(--admin-navy);
+  border-radius: 7px;
+  background: var(--admin-navy);
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    transform 150ms ease;
+}
+
+.admin-activity-detail-picker__add:hover {
+  background: var(--admin-navy-hover);
+  transform: translateY(-1px);
+}
+
+.admin-activity-detail-picker__add svg {
+  width: 15px;
+  height: 15px;
+}
+
+.admin-activity-detail-picker__empty {
+  margin: 4px 0;
+}
+
+@media (max-width: 560px) {
+  .admin-activity-detail-students__tools {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .admin-activity-detail-students__add,
+  .admin-activity-detail-picker__add {
+    width: 100%;
+  }
+
+  .admin-activity-detail-picker__row {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+}
+
+.admin-activity-detail-badge--private {
+  color: #6b4d12;
+  background: #fff3d7;
+}
+
+.admin-activity-detail-careers {
+  margin: 14px 0 0;
+  color: var(--admin-text-soft);
+  font-size: 0.75rem;
+  line-height: 1.55;
+}
+
+.admin-activity-detail-careers strong {
+  color: var(--admin-text);
+}

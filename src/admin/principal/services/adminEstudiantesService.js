@@ -35,7 +35,7 @@ async function peticionApi(endpoint, opciones = {}) {
     }
 
     throw new EstudianteAdminError(
-      'No se pudo conectar con el servidor backend.',
+      'No fue posible conectarse. Intenta nuevamente.',
     )
   }
 }

@@ -15,7 +15,11 @@ export default defineConfig({
         test: {
           name: 'servicios',
           environment: 'node',
-          include: ['src/services/**/*.test.js'],
+          include: [
+            'src/services/**/*.test.js',
+            'src/utils/**/*.test.js',
+            'src/config/**/*.test.js',
+          ],
         },
       },
       {
@@ -23,7 +27,11 @@ export default defineConfig({
         test: {
           name: 'paginas',
           environment: 'jsdom',
-          include: ['src/pages/**/*.test.jsx'],
+          include: [
+            'src/pages/**/*.test.jsx',
+            'src/components/**/*.test.jsx',
+            'src/admin/**/*.test.jsx',
+          ],
         },
       },
     ],

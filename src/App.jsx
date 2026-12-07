@@ -37,6 +37,7 @@ import ActivityDetail from './pages/ActivityDetail.jsx'
 import Contributions from './pages/Contributions.jsx'
 import ContributionDetail from './pages/ContributionDetail.jsx'
 import Dashboard from './pages/Dashboard.jsx'
+import JoinActivity from './pages/JoinActivity.jsx'
 import FirstAccess from './pages/FirstAccess.jsx'
 import Login from './pages/Login.jsx'
 import PasswordRecovery from './pages/PasswordRecovery.jsx'
@@ -140,6 +141,7 @@ function App() {
         {/* Rutas protegidas del portal personal. */}
         <Route path="/dashboard" element={<ProtectedRoute rolesPermitidos={ROLES_PORTAL_PERSONAL}><Dashboard /></ProtectedRoute>} />
         <Route path="/actividades" element={<ProtectedRoute rolesPermitidos={ROLES_PORTAL_PERSONAL}> <Activities /> </ProtectedRoute>} />
+        <Route path="/actividades/unirse" element={<ProtectedRoute rolesPermitidos={ROLES_PORTAL_PERSONAL}> <JoinActivity /> </ProtectedRoute>} />
         <Route path="/actividades/:actividadId" element={<ProtectedRoute rolesPermitidos={ROLES_PORTAL_PERSONAL}> <ActivityDetail /> </ProtectedRoute>} />
         <Route path="/aportaciones" element={<ProtectedRoute rolesPermitidos={ROLES_PORTAL_PERSONAL}><Contributions /></ProtectedRoute>} />
         <Route path="/aportaciones/:aportacionId" element={<ProtectedRoute rolesPermitidos={ROLES_PORTAL_PERSONAL}><ContributionDetail /></ProtectedRoute>} />

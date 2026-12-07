@@ -1026,6 +1026,13 @@ function obtenerCuposIniciales(
  * La interfaz siempre utiliza propiedades camelCase,
  * aunque el backend responda con snake_case.
  */
+
+
+
+function esNormalizarActividad(actividad) {
+
+}
+
 function normalizarActividad(
   actividad,
 ) {
@@ -1115,6 +1122,25 @@ function normalizarActividad(
       normalizarEstado(
         actividad.estado,
       ) || 'programada',
+
+    esPrivada:
+      actividad.esPrivada === true ||
+      actividad.es_privada === true,
+
+    carreras: Array.isArray(
+      actividad.carreras,
+    )
+      ? actividad.carreras
+          .map((carrera) => Number(carrera))
+          .filter(
+            (carrera) =>
+              Number.isInteger(carrera),
+          )
+      : [],
+
+    tieneLlave:
+      actividad.tieneLlave === true ||
+      actividad.tiene_llave === true,
 
     activa:
       actividad.activa !== false,
@@ -1639,6 +1665,13 @@ function combinarInscripcionConActividad(
   }
 }
 
+// ==========================================================
+// ==========================================================
+// ==========================================================
+// ==========================================================
+// ==========================================================
+// ==========================================================
+
 /*
  * GET /actividades ya puede quedar aislado en este adaptador.
  * Cuando cambie el contrato del backend, solamente se ajustará
@@ -1648,14 +1681,7 @@ async function listarActividadesDesdeApi() {
   const respuesta =
     await apiFetch('/actividades?incluir_pasadas=true')
 
-  const candidatas = [
-    respuesta,
-    respuesta?.actividades,
-    respuesta?.data,
-  ];
-
-  const coleccion = candidatas.find(Array.isArray) ?? null;
-
+  const coleccion = respuesta.data;
   if (!coleccion) {
     throw new EstudianteActividadesError(
       'La API no devolvió una lista válida de actividades.',
@@ -2907,4 +2933,157 @@ export async function restablecerActividadesEstudiante() {
   return clonarDatos(
     inscripcionesIniciales,
   )
+}
+
+
+/* ACTIVIDADES PRIVADAS */
+
+export function normalizarAccesoActividad(acceso) {
+  const datos = acceso ?? {}
+
+  return {
+    id: prepararTexto(datos.id),
+    titulo: prepararTexto(datos.titulo),
+    descripcion: prepararTexto(datos.descripcion),
+    lugar: prepararTexto(datos.ubicacion ?? datos.lugar),
+    fecha: prepararTexto(
+      datos.fecha_actividad ?? datos.fecha,
+    ),
+    horaInicio: prepararTexto(
+      datos.hora_inicio ?? datos.horaInicio,
+    ),
+    horaFinalizacion: prepararTexto(
+      datos.hora_final ?? datos.horaFinalizacion,
+    ),
+    horasAcreditables: Number(
+      datos.horas_asignar ??
+        datos.horasAcreditables ??
+        0,
+    ),
+    cuposTotales: Number(
+      datos.cupos ?? datos.cuposTotales ?? 0,
+    ),
+    cuposDisponibles: Number(
+      datos.cupos_disponibles ??
+        datos.cuposDisponibles ??
+        0,
+    ),
+    esPrivada:
+      datos.es_privada === true ||
+      datos.esPrivada === true,
+    carreras: Array.isArray(datos.carreras)
+      ? datos.carreras
+          .map((carrera) => Number(carrera))
+          .filter(
+            (carrera) =>
+              Number.isInteger(carrera),
+          )
+      : [],
+    puedeUnirse:
+      datos.puede_unirse === true ||
+      datos.puedeUnirse === true,
+    motivo: prepararTexto(datos.motivo) || null,
+  }
+}
+
+
+function comprobarAccesoPrivadoDisponible() {
+  if (usarDatosSimulados) {
+    throw new EstudianteActividadesError(
+      'El acceso a actividades privadas no está disponible en el modo simulado.',
+    )
+  }
+}
+
+
+export async function obtenerAccesoActividad(token) {
+  const valor = prepararTexto(token)
+
+  if (!valor) {
+    throw new EstudianteActividadesError(
+      'El enlace de acceso no contiene un token.',
+    )
+  }
+
+  comprobarAccesoPrivadoDisponible()
+
+  const respuesta = await apiFetch(
+    `/actividades/acceso?token=${encodeURIComponent(valor)}`,
+  )
+
+  return normalizarAccesoActividad(respuesta)
+}
+
+
+export async function unirseConToken(
+  identificador,
+  token,
+) {
+  const id = prepararTexto(identificador)
+  const valor = prepararTexto(token)
+
+  if (!id || !valor) {
+    throw new EstudianteActividadesError(
+      'El enlace de acceso no es válido.',
+    )
+  }
+
+  comprobarAccesoPrivadoDisponible()
+
+  const numeroCuenta =
+    obtenerNumeroCuentaActual()
+
+  const respuesta = await apiFetch(
+    `/asistencias/actividades/${encodeURIComponent(
+      id,
+    )}/unirse`,
+    {
+      method: 'POST',
+
+      headers: {
+        'Content-Type': 'application/json',
+      },
+
+      body: JSON.stringify({ token: valor }),
+    },
+  )
+
+  return normalizarInscripcion({
+    ...respuesta,
+    numeroCuenta,
+  })
+}
+
+
+export async function unirseConLlave(llave) {
+  const valor = prepararTexto(llave)
+
+  if (!valor) {
+    throw new EstudianteActividadesError(
+      'La llave de acceso es obligatoria.',
+    )
+  }
+
+  comprobarAccesoPrivadoDisponible()
+
+  const numeroCuenta =
+    obtenerNumeroCuentaActual()
+
+  const respuesta = await apiFetch(
+    '/asistencias/unirse',
+    {
+      method: 'POST',
+
+      headers: {
+        'Content-Type': 'application/json',
+      },
+
+      body: JSON.stringify({ llave: valor }),
+    },
+  )
+
+  return normalizarInscripcion({
+    ...respuesta,
+    numeroCuenta,
+  })
 }

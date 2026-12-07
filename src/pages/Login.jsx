@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import {
   Link,
+  useLocation,
   useNavigate,
   useSearchParams,
 } from 'react-router'
 
 import {
+  esDestinoPermitidoParaRol,
   obtenerRutaInicialPorRol,
 } from '../config/rutasPorRol.js'
 import { useUsuario } from '../hooks/useUsuario.js'
@@ -61,6 +63,7 @@ function IconoOjo({ visible }) {
 
 function Login() {
   const navigate = useNavigate()
+  const location = useLocation()
 
   const [parametros, setParametros] = useSearchParams()
 
@@ -193,8 +196,8 @@ function Login() {
      */
     if (error.status === 422) {
       return (
-        'El servidor todavía no puede procesar estas credenciales. ' +
-        'Verifica que el backend acepte número de cuenta y contraseña.'
+        'Revisa el número de cuenta y la contraseña. ' +
+        'Verifica que tus datos tengan el formato correcto.'
       )
     }
 
@@ -206,10 +209,7 @@ function Login() {
       )
     }
 
-    return (
-      error.message ||
-      'No fue posible completar la operación.'
-    )
+    return 'No fue posible completar la operación.'
   }
 
   /*
@@ -284,6 +284,21 @@ function Login() {
       }
 
       /*
+       * Si la persona llegó desde un enlace protegido, volvemos
+       * a esa ruta. Solo se acepta si pertenece al área de su rol.
+       */
+      const destinoSolicitado =
+        location.state?.desde
+
+      const destinoFinal =
+        esDestinoPermitidoParaRol(
+          sesion?.rol,
+          destinoSolicitado,
+        )
+          ? destinoSolicitado
+          : rutaInicial
+
+      /*
        * Becarios y administradores tienen información
        * personal dentro del portal de becas.
        */
@@ -303,7 +318,7 @@ function Login() {
        * replace evita regresar al Login mediante
        * el botón atrás del navegador.
        */
-      navigate(rutaInicial, {
+      navigate(destinoFinal, {
         replace: true,
       })
     } catch (error) {
@@ -342,8 +357,6 @@ function Login() {
           : error.status === 401
             ? 'Credenciales incorrectas'
             : 'No fue posible iniciar sesión'
-
-      console.log(error)
 
       notificarError({
         id: ID_NOTIFICACION_LOGIN,

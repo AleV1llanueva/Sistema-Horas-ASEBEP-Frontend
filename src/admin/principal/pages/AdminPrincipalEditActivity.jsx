@@ -33,6 +33,12 @@ import {
   actualizarActividad,
   obtenerActividad,
 } from '../services/adminActividadesService.js'
+import {
+  listarCarrerasDisponibles,
+} from '../services/adminEstudiantesService.js'
+import ActivityPrivacyFields, {
+  validarPrivacidad,
+} from '../components/ActivityPrivacyFields.jsx'
 
 import '../styles/AdminPrincipalEditActivity.css'
 
@@ -47,6 +53,9 @@ const FORMULARIO_VACIO = {
   lugar: '',
   horasAcreditables: '',
   cuposTotales: '',
+  esPrivada: false,
+  carreras: [],
+  llaveAcceso: null,
 }
 
 
@@ -126,6 +135,17 @@ function prepararFormulario(
       String(
         actividad?.cuposTotales ?? '',
       ),
+
+    esPrivada:
+      actividad?.esPrivada === true,
+
+    carreras: Array.isArray(
+      actividad?.carreras,
+    )
+      ? [...actividad.carreras]
+      : [],
+
+    llaveAcceso: null,
   }
 }
 
@@ -322,6 +342,14 @@ function validarFormulario(
       `No puedes establecer menos de ${estudiantesInscritos} cupos porque ya existen estudiantes inscritos.`
   }
 
+  const erroresPrivacidad =
+    validarPrivacidad(formulario)
+
+  if (erroresPrivacidad.length > 0) {
+    errores.privacidad =
+      erroresPrivacidad[0]
+  }
+
   return errores
 }
 
@@ -380,6 +408,42 @@ function AdminPrincipalEditActivity() {
     recarga,
     setRecarga,
   ] = useState(0)
+
+  const [
+    carrerasDisponibles,
+    setCarrerasDisponibles,
+  ] = useState([])
+
+  const [
+    cargandoCarreras,
+    setCargandoCarreras,
+  ] = useState(true)
+
+
+  useEffect(() => {
+    let montado = true
+
+    listarCarrerasDisponibles()
+      .then((carreras) => {
+        if (montado) {
+          setCarrerasDisponibles(carreras)
+        }
+      })
+      .catch(() => {
+        if (montado) {
+          setCarrerasDisponibles([])
+        }
+      })
+      .finally(() => {
+        if (montado) {
+          setCargandoCarreras(false)
+        }
+      })
+
+    return () => {
+      montado = false
+    }
+  }, [])
 
 
   /*
@@ -519,6 +583,22 @@ function AdminPrincipalEditActivity() {
         actividadId,
       )
     )
+  }
+
+
+  function actualizarPrivacidad(
+    campo,
+    valor,
+  ) {
+    setFormulario((formularioActual) => ({
+      ...formularioActual,
+      [campo]: valor,
+    }))
+
+    setErrores((erroresActuales) => ({
+      ...erroresActuales,
+      privacidad: '',
+    }))
   }
 
 
@@ -691,6 +771,19 @@ function cancelarEdicion() {
           cuposDisponibles:
             nuevosCuposTotales -
             estudiantesInscritos,
+
+          esPrivada:
+            formulario.esPrivada === true,
+
+          carreras:
+            formulario.carreras ?? [],
+
+          ...(formulario.llaveAcceso === null
+            ? {}
+            : {
+                llaveAcceso:
+                  formulario.llaveAcceso,
+              }),
         },
       )
 
@@ -1339,6 +1432,22 @@ function cancelarEdicion() {
 
 
         {/* Acciones finales del formulario. */}
+        <ActivityPrivacyFields
+          valores={formulario}
+          onCambio={actualizarPrivacidad}
+          carreras={carrerasDisponibles}
+          cargandoCarreras={cargandoCarreras}
+          llaveExistente={
+            actividad?.tieneLlave === true
+          }
+        />
+
+        {errores.privacidad && (
+          <p className="admin-create-field__error">
+            {errores.privacidad}
+          </p>
+        )}
+
         <footer className="admin-edit-activity-form__actions">
           <button
             type="button"

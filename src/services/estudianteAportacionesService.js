@@ -29,6 +29,7 @@ const CLAVE_APORTACIONES_SIMULADAS =
  * false -> backend.
  */
 const usarDatosSimulados =
+  import.meta.env.DEV &&
   import.meta.env
     .VITE_USAR_DATOS_ADMIN_SIMULADOS ===
   'true'

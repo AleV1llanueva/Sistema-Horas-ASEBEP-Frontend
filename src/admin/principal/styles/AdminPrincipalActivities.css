@@ -2252,3 +2252,17 @@
     transition: none;
   }
 }
+
+.admin-activity-private-badge {
+  display: inline-flex;
+  width: fit-content;
+  margin-top: 4px;
+  padding: 2px 8px;
+  color: #6b4d12;
+  border-radius: 999px;
+  background: #fff3d7;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}

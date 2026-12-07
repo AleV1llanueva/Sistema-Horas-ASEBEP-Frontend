@@ -119,7 +119,9 @@ function montar() {
   )
 }
 
-describe('Contributions.jsx -> origen del mensaje "no devolvió JSON"', () => {
+describe('Contributions.jsx -> mensajes de error aptos para producción', () => {
+  const MENSAJE_GENERICO =
+    /Ocurrió un error inesperado/
   beforeEach(() => {
     iniciarSesion()
     vi.stubGlobal('fetch', vi.fn())
@@ -148,9 +150,7 @@ describe('Contributions.jsx -> origen del mensaje "no devolvió JSON"', () => {
     montar()
 
     expect(
-      await screen.findByText(
-        /El servidor no devolvió una respuesta JSON/,
-      ),
+      await screen.findByText(MENSAJE_GENERICO),
     ).toBeTruthy()
   })
 
@@ -171,9 +171,7 @@ describe('Contributions.jsx -> origen del mensaje "no devolvió JSON"', () => {
     montar()
 
     expect(
-      await screen.findByText(
-        /El servidor no devolvió una respuesta JSON/,
-      ),
+      await screen.findByText(MENSAJE_GENERICO),
     ).toBeTruthy()
   })
 

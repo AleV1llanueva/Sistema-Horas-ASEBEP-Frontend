@@ -1,9 +1,9 @@
 /*
  * Pruebas de apiFetch.
  *
- * El mensaje "El servidor no devolvió una respuesta JSON..." se lanza antes
- * de revisar el status HTTP, así que cualquier respuesta cuyo contenido no
- * sea JSON lo produce: errores del proxy, HTML del SPA, texto plano, etc.
+ * Las respuestas que no son JSON (HTML del proxy, texto plano, etc.) se
+ * tratan como error interno y exponen un mensaje genérico, sin detalles
+ * técnicos. Los 5xx también se enmascaran; los 4xx conservan su detalle.
  *
  * Como cada archivo de prueba es un módulo aislado, se fija la variable de
  * entorno antes del import dinámico.
@@ -17,8 +17,8 @@ import {
   vi,
 } from 'vitest'
 
-const MENSAJE_SIN_JSON =
-  'El servidor no devolvió una respuesta JSON. Verifica la URL y la configuración del backend.'
+const MENSAJE_GENERICO =
+  'Ocurrió un error inesperado. Intenta nuevamente más tarde.'
 
 process.env.VITE_API_BASE_URL = 'http://backend:8000'
 
@@ -93,7 +93,7 @@ describe('apiFetch', () => {
     ['sin content-type', { status: 502, tipo: '' }],
     ['proxy que devuelve la petición cruda', { status: 405, tipo: 'multipart/form-data' }],
   ])(
-    'lanza "no devolvió JSON" con %s, aunque el status sea %s',
+    'lanza un mensaje genérico con %s, aunque el status sea %s',
     async (_caso, { status, tipo }) => {
       fetch.mockResolvedValue(
         new Response('<html>proxy</html>', {
@@ -105,12 +105,12 @@ describe('apiFetch', () => {
       const error = await apiFetch('/aportaciones').catch((e) => e)
 
       expect(error).toBeInstanceOf(ApiError)
-      expect(error.message).toBe(MENSAJE_SIN_JSON)
+      expect(error.message).toBe(MENSAJE_GENERICO)
       expect(error.status).toBe(status)
     },
   )
 
-  it('lanza "JSON inválido" cuando el content-type es JSON pero el cuerpo no lo es', async () => {
+  it('lanza un mensaje genérico cuando el content-type es JSON pero el cuerpo no lo es', async () => {
     fetch.mockResolvedValue(
       new Response('{no-es-json', {
         status: 502,
@@ -120,10 +120,39 @@ describe('apiFetch', () => {
 
     const error = await apiFetch('/aportaciones').catch((e) => e)
 
-    expect(error.message).toBe(
-      'El servidor devolvió una respuesta JSON inválida.',
-    )
+    expect(error.message).toBe(MENSAJE_GENERICO)
     expect(error.status).toBe(502)
+  })
+
+  it('enmascara el detalle no controlado de un 500', async () => {
+    fetch.mockResolvedValue(
+      respuestaJson(
+        { detail: [{ msg: 'KeyError' }, { msg: "'fecha_subida'" }] },
+        { status: 500 },
+      ),
+    )
+
+    const error = await apiFetch('/aportaciones').catch((e) => e)
+
+    expect(error.message).toBe(MENSAJE_GENERICO)
+    expect(error.status).toBe(500)
+    expect(error.details).toEqual({
+      detail: [{ msg: 'KeyError' }, { msg: "'fecha_subida'" }],
+    })
+  })
+
+  it('respeta el mensaje controlado aunque el status sea 500', async () => {
+    fetch.mockResolvedValue(
+      respuestaJson(
+        { detail: 'No hay periodos abiertos para registrar' },
+        { status: 500 },
+      ),
+    )
+
+    const error = await apiFetch('/aportaciones').catch((e) => e)
+
+    expect(error.message).toBe('No hay periodos abiertos para registrar')
+    expect(error.status).toBe(500)
   })
 
   it('usa el detail de FastAPI en respuestas JSON de error', async () => {

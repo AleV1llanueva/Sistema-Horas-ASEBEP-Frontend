@@ -562,8 +562,8 @@ export async function solicitarPinCambioContrasenaMock({
 
   return {
     mensaje: esUltimoPin
-      ? 'PIN de prueba: 123456. Este es tu último PIN disponible hoy.'
-      : 'PIN de prueba enviado: 123456.',
+      ? 'PIN enviado a tu correo institucional. Este es tu último PIN disponible hoy.'
+      : 'PIN enviado a tu correo institucional.',
   }
 }
 

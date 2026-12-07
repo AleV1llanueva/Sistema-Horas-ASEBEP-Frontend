@@ -136,7 +136,20 @@ function obtenerErrorSolicitud(error) {
     }
 
     return (
-        mensajeServidor || 'No fue posible enviar el PIN.'
+        esMensajeTecnico(error)
+            ? 'No fue posible enviar el PIN. Intenta nuevamente más tarde.'
+            : (mensajeServidor || 'No fue posible enviar el PIN.')
+    )
+}
+
+/*
+* True cuando el mensaje proviene de un fallo interno (5xx) o de
+* la configuración técnica, en cuyo caso el texto del servidor no
+* debe mostrarse al estudiante.
+*/
+function esMensajeTecnico(error) {
+    return (
+        !error?.status || error.status === 0 || error.status >= 500
     )
 }
 
@@ -174,7 +187,9 @@ function obtenerErrorActivacion(error) {
     }
 
     return (
-        mensajeServidor || 'No fue posible activar la cuenta.'
+        esMensajeTecnico(error)
+            ? 'No fue posible activar la cuenta. Intenta nuevamente más tarde.'
+            : (mensajeServidor || 'No fue posible activar la cuenta.')
     )
 }
 

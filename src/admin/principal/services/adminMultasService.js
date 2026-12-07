@@ -194,7 +194,7 @@ async function peticionApi(
     }
 
     throw new MultaAdminError(
-      'No fue posible conectar con el servidor de multas.',
+      'No fue posible conectar. Intenta nuevamente.',
     )
   }
 }

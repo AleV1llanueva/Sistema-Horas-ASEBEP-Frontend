@@ -1,0 +1,51 @@
+
+{
+  /*
+   * Configuración de la migración gradual JS -> TS.
+   *
+   * Mientras existan archivos .js/.jsx, tsc solo los incluye
+   * para resolver imports; no los revisa (checkJs: false).
+   * Cuando termines la migración cambia allowJs a false
+   * y strict a true.
+   */
+  "compilerOptions": {
+    /* Destino y entorno */
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+
+    /* JSX */
+    "jsx": "react-jsx",
+
+    /* Interoperabilidad con JS existente */
+    "allowJs": true,
+    "checkJs": false,
+
+    /* Emisión: Vite compila, tsc solo verifica */
+    "noEmit": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+
+    /* Rigor: progresivo.
+     * Estos cuatro ya son útiles sin strict completo
+     * y no rompen el código JS existente. */
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "forceConsistentCasingInFileNames": true,
+
+    /* strict apagado al inicio. Se activa en la fase final. */
+    "strict": false,
+
+    /* Resolución de módulos */
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+
+    /* Tipos globales disponibles */
+    "types": ["vite/client"]
+  },
+  "include": ["src"],
+  "exclude": ["node_modules", "dist"]
+}

@@ -14,12 +14,17 @@ import {
   LockKeyhole,
   Mail,
   ShieldCheck,
+  UserRound,
 } from 'lucide-react'
 import { Link } from 'react-router'
 import '../styles/PasswordRecovery.css'
 import {
+  actualizarContrasenaConPin,
+  solicitarPinCambioContrasena,
+} from '../services/authService.js'
+import {
   notificarError,
-  notificarInformacion,
+  notificarExito,
 } from '../services/notificationService.js'
 
 const ID_SOLICITUD_PIN = 'solicitud-pin'
@@ -54,6 +59,32 @@ function PinSlot({
 }
 
 
+/*
+* Convierte los errores de los endpoints de PIN en mensajes
+* comprensibles para el estudiante.
+*/
+function mensajeErrorPin(error) {
+  if (error?.status === 0 || !error?.status) {
+    return (
+      'No fue posible conectarse con el servidor. ' +
+      'Verifica tu conexión e intenta de nuevo.'
+    )
+  }
+
+  /*
+  * Los 4xx traen mensajes de negocio controlados (PIN inválido,
+  * cuenta inactiva, límite diario). Los 5xx ya se ocultan en apiFetch.
+  */
+  if (error?.status >= 400 && error?.status < 500) {
+    return (
+      error.message ||
+      'No fue posible procesar la solicitud.'
+    )
+  }
+
+  return 'Ocurrió un error inesperado. Intenta nuevamente más tarde.'
+}
+
 // Representa cada requisito de seguridad.
 function Requisito({ cumplido, children }) {
   return (
@@ -76,6 +107,8 @@ function Requisito({ cumplido, children }) {
 }
 
 function PasswordRecovery() {
+  const [numeroCuenta, setNumeroCuenta] =
+    useState('')
   const [pin, setPin] = useState('')
   const [contrasena, setContrasena] =
     useState('')
@@ -87,12 +120,17 @@ function PasswordRecovery() {
   const [mostrarConfirmacion, setMostrarConfirmacion] =
     useState(false)
 
+  const [solicitandoPin, setSolicitandoPin] =
+    useState(false)
+  const [actualizando, setActualizando] =
+    useState(false)
+
   /*
-  - Permanecerá en false hasta que el backend confirme
-  - correctamente el PIN.
-  - No simularemos una verificación exitosa.
+  - Permanece en false hasta que el backend confirme
+  - el PIN junto con la nueva contraseña.
   */
-  const pinVerificado = false
+  const [pinVerificado, setPinVerificado] =
+    useState(false)
 
   const requisitos = {
     longitud: contrasena.length >= 8,
@@ -131,32 +169,81 @@ function PasswordRecovery() {
     etiquetaFortaleza = 'Fuerte'
   }
 
+  // El backend localiza la cuenta por su número de cuenta.
+  function validarNumeroCuenta() {
+    const numeroNormalizado = numeroCuenta.trim()
+
+    if (!numeroNormalizado) {
+      return 'Ingresa tu número de cuenta.'
+    }
+
+    if (!/^\d{11}$/.test(numeroNormalizado)) {
+      return (
+        'El número de cuenta debe tener ' +
+        'exactamente 11 dígitos.'
+      )
+    }
+
+    return ''
+  }
+
   /*
-  * Solicita el envío del PIN.
+  * Solicita o reenvía el PIN al correo institucional.
   */
-  function solicitarPin(event) {
+  async function solicitarPin(event) {
     event.preventDefault()
 
-    /*
-    * La llamada real será incorporada cuando el backend
-    * proporcione el endpoint para solicitar el PIN.
-    */
-    notificarInformacion({
-      id: ID_SOLICITUD_PIN,
-      titulo: 'Funcionalidad pendiente',
-      descripcion: 'El envío del PIN estará disponible proximamente.',
-    })
+    if (solicitandoPin) {
+      return
+    }
+
+    const errorCuenta = validarNumeroCuenta()
+
+    if (errorCuenta) {
+      notificarError({
+        id: ID_SOLICITUD_PIN,
+        titulo: 'Revisa el número de cuenta',
+        descripcion: errorCuenta,
+      })
+
+      return
+    }
+
+    setSolicitandoPin(true)
+
+    try {
+      const respuesta =
+        await solicitarPinCambioContrasena({
+          numeroCuenta,
+        })
+
+      // Un PIN nuevo invalida el anterior.
+      setPin('')
+
+      notificarExito({
+        id: ID_SOLICITUD_PIN,
+        titulo: 'PIN enviado',
+        descripcion:
+          respuesta?.mensaje ||
+          'Revisa tu correo institucional.',
+      })
+    } catch (error) {
+      notificarError({
+        id: ID_SOLICITUD_PIN,
+        titulo: 'No fue posible enviar el PIN',
+        descripcion: mensajeErrorPin(error),
+      })
+    } finally {
+      setSolicitandoPin(false)
+    }
   }
 
   /*
   - Comprueba únicamente que el PIN tenga seis dígitos.
-  - El backend será responsable de verificar si es correcto.
+  - El backend verifica si es correcto al confirmar
+  - junto con la nueva contraseña.
   */
   function verificarPin() {
-    /*
-    * Si el PIN no contiene exactamente seis dígitos,
-    * mostramos el error y detenemos la función.
-    */
     if (pin.length !== 6) {
       notificarError({
         id: ID_VERIFICACION_PIN,
@@ -168,25 +255,28 @@ function PasswordRecovery() {
       return
     }
 
-  /*
-   * Esta parte solo se ejecuta cuando el correo
-   * es válido y el PIN contiene seis dígitos.
-   */
-  notificarInformacion({
-    id: ID_VERIFICACION_PIN,
-    titulo: 'Funcionalidad pendiente',
-    descripcion: 'La verificación del PIN estara disponible proximamente.',
-  })
-}
+    if (!pinVerificado) {
+      setPinVerificado(true)
+
+      notificarExito({
+        id: ID_VERIFICACION_PIN,
+        titulo: 'PIN listo',
+        descripcion:
+          'Ahora ingresa tu nueva contraseña.',
+      })
+    }
+  }
 
   /*
-  - La actualización permanecerá deshabilitada
-  - mientras el PIN no haya sido verificado por la API.
+  - Solo se ejecuta si el usuario ya confirmó el PIN
+  - y cumple los requisitos de contraseña.
+  - El backend valida el PIN definitivamente y
+  - guarda la nueva contraseña.
   */
-  function actualizarContrasena(event) {
+  async function actualizarContrasena(event) {
     event.preventDefault()
 
-    if (!pinVerificado) {
+    if (!pinVerificado || actualizando) {
       return
     }
 
@@ -197,6 +287,37 @@ function PasswordRecovery() {
         descripcion: 'Debes cumplir todos los requisitos de seguridad.',
       })
       return
+    }
+
+    setActualizando(true)
+
+    try {
+      const respuesta = await actualizarContrasenaConPin({
+        numeroCuenta,
+        pin,
+        nuevaContrasena: contrasena,
+      })
+
+      setPin('')
+      setContrasena('')
+      setConfirmacion('')
+      setPinVerificado(false)
+
+      notificarExito({
+        id: ID_NUEVA_CONTRASENA,
+        titulo: 'Contraseña actualizada',
+        descripcion:
+          respuesta?.mensaje ||
+          'Ya puedes iniciar sesión con tu nueva contraseña.',
+      })
+    } catch (error) {
+      notificarError({
+        id: ID_NUEVA_CONTRASENA,
+        titulo: 'No fue posible actualizar la contraseña',
+        descripcion: mensajeErrorPin(error),
+      })
+    } finally {
+      setActualizando(false)
     }
   }
 
@@ -264,8 +385,35 @@ function PasswordRecovery() {
               className="pin-request"
               onSubmit={solicitarPin}
             >
-              {/*
-              * Se envia directamente el PIN al correo del estudiante.
+              <div className="security-field">
+                <label htmlFor="numero-cuenta">
+                  Número de cuenta
+                </label>
+
+                <div className="password-input">
+                  <UserRound aria-hidden="true" />
+
+                  <input
+                    id="numero-cuenta"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="username"
+                    placeholder="Ingresa tu número de cuenta"
+                    maxLength={11}
+                    value={numeroCuenta}
+                    onChange={(event) =>
+                      setNumeroCuenta(
+                        event.target.value.replace(/\D/g, ''),
+                      )
+                    }
+                    disabled={solicitandoPin}
+                  />
+                </div>
+              </div>
+
+              {/**
+              * El backend envía el PIN al correo institucional
+              * asociado al número de cuenta.
               */}
               <button
                 className={
@@ -274,10 +422,13 @@ function PasswordRecovery() {
                   'security-button--request'
                 }
                 type="submit"
+                disabled={solicitandoPin}
               >
                 <Mail aria-hidden="true" />
 
-                Enviar PIN
+                {solicitandoPin
+                  ? 'Enviando…'
+                  : 'Enviar PIN'}
               </button>
             </form>
             <div
@@ -357,6 +508,7 @@ function PasswordRecovery() {
                 <button
                   type="button"
                   onClick={solicitarPin}
+                  disabled={solicitandoPin}
                 >
                   Reenviar PIN
                 </button>

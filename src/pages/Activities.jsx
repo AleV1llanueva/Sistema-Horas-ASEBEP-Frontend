@@ -31,6 +31,7 @@ import {
 } from 'react-router'
 
 import AppSidebar from '../components/AppSidebar.jsx'
+import JoinActivityDialog from '../components/JoinActivityDialog.jsx'
 import MobileNavigation from '../components/MobileNavigation.jsx'
 import {
   interpretarCodigoQrAsistencia,
@@ -1851,6 +1852,16 @@ function Activities() {
               completar tus horas.
             </span>
           </header>
+
+          <div className="student-activities-actions">
+            <JoinActivityDialog
+              onUnido={() =>
+                setIntentoCarga(
+                  (valor) => valor + 1,
+                )
+              }
+            />
+          </div>
 
           <section className="student-activities-panel">
             {/* Contenedor responsivo para las pestañas (Scroll Horizontal) */}

@@ -20,6 +20,7 @@ const CLAVE_APORTACIONES_SIMULADAS =
   'asebep_aportaciones_simuladas_v1'
 
 const usarDatosAdminSimulados =
+  import.meta.env.DEV &&
   import.meta.env
     .VITE_USAR_DATOS_ADMIN_SIMULADOS ===
   'true'
@@ -702,7 +703,7 @@ async function peticionApi(
     }
 
     throw new AportacionAdminError(
-      'No fue posible conectar con el servidor de aportaciones.',
+      'No fue posible conectar. Intenta nuevamente.',
     )
   }
 }
@@ -876,7 +877,7 @@ export async function descargarComprobanteAportacion(
 
   if (usarDatosAdminSimulados) {
     throw new AportacionAdminError(
-      'La descarga de comprobantes no está disponible con datos simulados.',
+      'La descarga de comprobantes no está disponible en este momento.',
     )
   }
 

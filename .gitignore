@@ -47,3 +47,7 @@ Thumbs.db
 
 # Archivos temporales de editores
 *.sw?
+
+
+# Archivos de compilación incremental de TypeScript
+*.tsbuildinfo

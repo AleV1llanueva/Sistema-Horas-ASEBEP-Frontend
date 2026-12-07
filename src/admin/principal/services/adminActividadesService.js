@@ -60,6 +60,7 @@ const PREFIJO_TOKEN_QR_SIMULADO =
  * false = API real.
  */
 const usarDatosAdminSimulados =
+  import.meta.env.DEV &&
   import.meta.env
     .VITE_USAR_DATOS_ADMIN_SIMULADOS === 'true'
 
@@ -150,7 +151,7 @@ async function peticionApi(
     }
 
     throw new ActividadAdminError(
-      'No se pudo conectar con el servidor backend.',
+      'No fue posible conectarse. Intenta nuevamente.',
     )
   }
 }
@@ -182,7 +183,7 @@ async function peticionApiBlob(
     }
 
     throw new ActividadAdminError(
-      'No fue posible obtener el código QR desde el servidor.',
+      'No fue posible generar el código QR.',
     )
   }
 }
@@ -448,6 +449,31 @@ function normalizarActividadInicial(
         actividad.horasAcreditables,
       ),
 
+    esPrivada:
+      actividad.esPrivada === true ||
+      actividad.es_privada === true,
+
+    carreras: Array.isArray(
+      actividad.carreras,
+    )
+      ? actividad.carreras
+          .map((carrera) => Number(carrera))
+          .filter(
+            (carrera) =>
+              Number.isInteger(carrera),
+          )
+      : [],
+
+    tieneLlave:
+      actividad.tieneLlave === true ||
+      actividad.tiene_llave === true,
+
+    tokenAcceso:
+      prepararTexto(
+        actividad.tokenAcceso ??
+          actividad.token_acceso,
+      ) || null,
+
     // Se conserva la imagen cuando el origen la proporciona.
     imagen:
       actividad.imagen ?? null,
@@ -578,6 +604,11 @@ function normalizarActividadBackend(
 
     horasAcreditables:
       actividad.horas_asignar,
+
+    esPrivada: actividad.es_privada,
+    carreras: actividad.carreras,
+    tieneLlave: actividad.tiene_llave,
+    tokenAcceso: actividad.token_acceso,
 
     imagen:
       actividad.imagen ?? null,
@@ -1510,6 +1541,35 @@ function prepararDatosActividad(
       100,
     )
 
+  const carreras = Array.isArray(
+    datos.carreras,
+  )
+    ? datos.carreras
+        .map((carrera) => Number(carrera))
+        .filter(
+          (carrera) =>
+            Number.isInteger(carrera),
+        )
+    : []
+
+  /*
+   * llaveAcceso conserva la diferencia entre "no enviar"
+   * (undefined, conserva la actual) y "vaciar" ("").
+   */
+  let llaveAcceso = undefined
+
+  if (
+    typeof datos.llaveAcceso ===
+    'string'
+  ) {
+    llaveAcceso = datos.llaveAcceso
+  } else if (
+    typeof datos.llave_acceso ===
+    'string'
+  ) {
+    llaveAcceso = datos.llave_acceso
+  }
+
   return {
     titulo,
     descripcion,
@@ -1520,6 +1580,13 @@ function prepararDatosActividad(
     cuposTotales,
     cuposDisponibles,
     horasAcreditables,
+
+    esPrivada:
+      datos.esPrivada === true ||
+      datos.es_privada === true,
+
+    carreras,
+    llaveAcceso,
 
     estado:
       validarEstado(
@@ -1578,7 +1645,7 @@ function prepararCambiosCompatibles(
 function convertirActividadParaBackend(
   actividad,
 ) {
-  return {
+  const datos = {
     titulo: actividad.titulo,
     descripcion: actividad.descripcion,
     ubicacion: actividad.lugar,
@@ -1595,7 +1662,23 @@ function convertirActividadParaBackend(
 
     cupos:
       actividad.cuposTotales,
+
+    es_privada:
+      actividad.esPrivada === true,
+
+    carreras:
+      actividad.carreras ?? [],
   }
+
+  if (
+    typeof actividad.llaveAcceso ===
+    'string'
+  ) {
+    datos.llave_acceso =
+      actividad.llaveAcceso
+  }
+
+  return datos
 }
 
 function ordenarActividades(
@@ -2424,14 +2507,20 @@ export async function cambiarVisibilidadActividad(
   }
 
   /*
-  * El backend todavia no posee el campo ni el endpoint.
-  * Esta rama queda identificada para conectarla más adelante.
+  * En producción utilizamos los endpoints reales del backend:
+  * 1. Desactivar -> DELETE /actividades/{id}
+  * 2. Reactivar   -> PATCH  /actividades/{id}
   */
- if (!usarDatosAdminSimulados) {
-  throw new ActividadAdminError(
-    'El backend actual todavía no permite activar o desactivar actividades.',
-  )
- }
+  if (!usarDatosAdminSimulados) {
+    const respuesta = await peticionApi(
+      `/actividades/${encodeURIComponent(id)}`,
+      {
+        method: activa ? 'PATCH' : 'DELETE',
+      },
+    )
+
+    return respuesta
+  }
 
  const actividades = leerActividades()
 
@@ -3054,6 +3143,270 @@ export async function registrarSalidaManualActividad(
         asistenciaActualizada,
       ),
   }
+}
+
+/*
+ * Agrega retroactivamente a un estudiante a una actividad finalizada.
+ *
+ * API:
+ * POST /asistencias/actividades/{actividad_id}/estudiantes/{num_cuenta}
+ *
+ * El backend crea la inscripción ya asistida, marca entrada y salida
+ * y acredita las horas asignadas a la actividad.
+ */
+export async function agregarEstudianteActividad(
+  identificador,
+  numeroCuentaSolicitado,
+) {
+  const actividadId =
+    prepararTexto(identificador)
+
+  const numeroCuenta =
+    prepararTexto(
+      numeroCuentaSolicitado,
+    )
+
+  if (!actividadId) {
+    throw new ActividadAdminError(
+      'El identificador de la actividad es obligatorio.',
+    )
+  }
+
+  if (!numeroCuenta) {
+    throw new ActividadAdminError(
+      'El número de cuenta del estudiante es obligatorio.',
+    )
+  }
+
+  if (!usarDatosAdminSimulados) {
+    const respuesta =
+      await peticionApi(
+        `/asistencias/actividades/${encodeURIComponent(
+          actividadId,
+        )}/estudiantes/${encodeURIComponent(
+          numeroCuenta,
+        )}`,
+        {
+          method: 'POST',
+        },
+      )
+
+    return {
+      mensaje:
+        prepararTexto(
+          respuesta?.mensaje,
+        ) ||
+        'El estudiante fue agregado y sus horas fueron acreditadas.',
+
+      asistencia: null,
+    }
+  }
+
+  const actividad =
+    leerActividades().find(
+      (elemento) =>
+        elemento.id === actividadId &&
+        elemento.eliminada !== true,
+    )
+
+  if (!actividad) {
+    throw new ActividadAdminError(
+      'La actividad seleccionada no existe.',
+    )
+  }
+
+  if (
+    calcularEstadoTemporalActividad(
+      actividad,
+    ) !== 'finalizada'
+  ) {
+    throw new ActividadAdminError(
+      'Solo se pueden agregar estudiantes a actividades finalizadas.',
+    )
+  }
+
+  const asistencias =
+    unificarAsistenciasSimuladas([
+      ...leerAsistencias(),
+      ...(
+        leerInscripcionesEstudianteSimuladas() ??
+        []
+      ),
+    ])
+
+  const yaInscrito =
+    asistencias.some(
+      (asistencia) =>
+        asistencia.actividadId ===
+          actividadId &&
+        asistencia.numeroCuenta ===
+          numeroCuenta,
+    )
+
+  if (yaInscrito) {
+    throw new ActividadAdminError(
+      'El estudiante ya está inscrito en esta actividad.',
+    )
+  }
+
+  const horasRegistradas =
+    normalizarNumeroNoNegativo(
+      actividad.horasAcreditables,
+    )
+
+  /*
+   * Primero preparamos la acreditación de horas del estudiante.
+   * Si falla, no dejamos una asistencia huérfana en el escenario.
+   */
+  const estudiantesActualizados =
+    acreditarHorasEstudianteSimulado({
+      numeroCuenta,
+      actividad,
+    })
+
+  const nuevaAsistencia = {
+    id:
+      `asistencia-${actividadId}-${numeroCuenta}`,
+
+    actividadId,
+    numeroCuenta,
+    checkIn: true,
+    checkOut: true,
+    horasRegistradas,
+    estado: 'Asistió',
+  }
+
+  const asistenciasAdministrativas =
+    leerAsistencias()
+
+  asistenciasAdministrativas.push(
+    nuevaAsistencia,
+  )
+
+  guardarAsistencias(
+    asistenciasAdministrativas,
+  )
+
+  guardarEstudiantesSimulados(
+    estudiantesActualizados,
+  )
+
+  return {
+    mensaje:
+      'El estudiante fue agregado y sus horas fueron acreditadas.',
+
+    asistencia:
+      clonarDatos(
+        nuevaAsistencia,
+      ),
+  }
+}
+
+/*
+ * Agrega estudiantes directamente a una actividad futura.
+ *
+ * API:
+ * POST /asistencias/actividades/{actividad_id}/invitados
+ */
+export async function agregarInvitadosActividad(
+  identificador,
+  cuentasSolicitadas,
+) {
+  const actividadId =
+    prepararTexto(identificador)
+
+  if (!actividadId) {
+    throw new ActividadAdminError(
+      'El identificador de la actividad es obligatorio.',
+    )
+  }
+
+  const cuentas = (
+    Array.isArray(cuentasSolicitadas)
+      ? cuentasSolicitadas
+      : []
+  )
+    .map((cuenta) =>
+      prepararTexto(cuenta),
+    )
+    .filter(Boolean)
+
+  if (cuentas.length === 0) {
+    throw new ActividadAdminError(
+      'Selecciona al menos un estudiante.',
+    )
+  }
+
+  if (usarDatosAdminSimulados) {
+    throw new ActividadAdminError(
+      'El alta masiva no está disponible en el modo simulado.',
+    )
+  }
+
+  const respuesta =
+    await peticionApi(
+      `/asistencias/actividades/${encodeURIComponent(
+        actividadId,
+      )}/invitados`,
+      {
+        method: 'POST',
+
+        headers: {
+          'Content-Type':
+            'application/json',
+        },
+
+        body: JSON.stringify({
+          num_cuentas: cuentas,
+        }),
+      },
+    )
+
+  if (!Array.isArray(respuesta)) {
+    throw new ActividadAdminError(
+      'El servidor no devolvió un resultado válido.',
+    )
+  }
+
+  return respuesta.map((resultado) => ({
+    numCuenta: prepararTexto(
+      resultado?.num_cuenta,
+    ),
+
+    ok: resultado?.ok === true,
+
+    mensaje: prepararTexto(
+      resultado?.mensaje,
+    ),
+  }))
+}
+
+/*
+ * Descarga el QR con el enlace de acceso de una actividad privada.
+ */
+export async function obtenerQrAccesoActividad(
+  identificador,
+) {
+  const actividadId =
+    prepararTexto(identificador)
+
+  if (!actividadId) {
+    throw new ActividadAdminError(
+      'El identificador de la actividad es obligatorio.',
+    )
+  }
+
+  if (usarDatosAdminSimulados) {
+    throw new ActividadAdminError(
+      'El QR de acceso no está disponible en el modo simulado.',
+    )
+  }
+
+  return peticionApiBlob(
+    `/actividades/${encodeURIComponent(
+      actividadId,
+    )}/qr-acceso`,
+  )
 }
 
 /* GENERACIÓN DE CÓDIGOS QR */

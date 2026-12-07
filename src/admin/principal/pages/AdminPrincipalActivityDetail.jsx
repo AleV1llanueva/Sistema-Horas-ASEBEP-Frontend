@@ -14,6 +14,7 @@ import {
   Search,
   TriangleAlert,
   UserRound,
+  UserPlus,
   UsersRound,
   X,
 } from 'lucide-react'
@@ -31,6 +32,8 @@ import {
 } from 'react-router'
 
 import {
+  agregarEstudianteActividad,
+  agregarInvitadosActividad,
   listarAsistenciasActividad,
   obtenerActividad,
   registrarEntradaManualActividad,
@@ -38,8 +41,11 @@ import {
 } from '../services/adminActividadesService.js'
 
 import {
+  listarCarrerasDisponibles,
   listarEstudiantes,
 } from '../services/adminEstudiantesService.js'
+
+import ActivityAccessPanel from '../components/ActivityAccessPanel.jsx'
 
 import {
   notificarError,
@@ -52,6 +58,8 @@ const TIPOS_MARCACION = Object.freeze({
   entrada: 'entrada',
   salida: 'salida',
 })
+
+const TIPO_AGREGAR = 'agregar'
 
 // Pasa el texto a minúsculas sin acentos para comparar búsquedas.
 function normalizarBusqueda(valor) {
@@ -339,6 +347,11 @@ function AdminPrincipalActivityDetail() {
   ] = useState([])
 
   const [
+    carrerasDisponibles,
+    setCarrerasDisponibles,
+  ] = useState([])
+
+  const [
     cargando,
     setCargando,
   ] = useState(true)
@@ -368,6 +381,21 @@ function AdminPrincipalActivityDetail() {
     setProcesandoMarcacion,
   ] = useState('')
 
+  const [
+    agregarAbierto,
+    setAgregarAbierto,
+  ] = useState(false)
+
+  const [
+    busquedaAgregar,
+    setBusquedaAgregar,
+  ] = useState('')
+
+  const [
+    procesandoAgregar,
+    setProcesandoAgregar,
+  ] = useState(false)
+
   /*
    * La actividad, sus asistencias y los estudiantes se
    * consultan al mismo tiempo para reducir la espera.
@@ -384,6 +412,7 @@ function AdminPrincipalActivityDetail() {
           actividadObtenida,
           asistenciasObtenidas,
           estudiantesObtenidos,
+          carrerasObtenidas,
         ] = await Promise.all([
           obtenerActividad(
             actividadId,
@@ -394,6 +423,9 @@ function AdminPrincipalActivityDetail() {
           ),
 
           listarEstudiantes(),
+
+          listarCarrerasDisponibles()
+            .catch(() => []),
         ])
 
         if (!componenteMontado) {
@@ -429,6 +461,14 @@ function AdminPrincipalActivityDetail() {
             ? estudiantesObtenidos
             : [],
         )
+
+        setCarrerasDisponibles(
+          Array.isArray(
+            carrerasObtenidas,
+          )
+            ? carrerasObtenidas
+            : [],
+        )
       } catch (errorCarga) {
         if (!componenteMontado) {
           return
@@ -458,6 +498,37 @@ function AdminPrincipalActivityDetail() {
     recarga,
   ])
 
+  /* Cierra el selector de estudiantes con la tecla Escape. */
+  useEffect(() => {
+    if (!agregarAbierto) {
+      return undefined
+    }
+
+    function manejarTecla(evento) {
+      if (
+        evento.key === 'Escape' &&
+        !procesandoAgregar
+      ) {
+        setAgregarAbierto(false)
+      }
+    }
+
+    document.addEventListener(
+      'keydown',
+      manejarTecla,
+    )
+
+    return () => {
+      document.removeEventListener(
+        'keydown',
+        manejarTecla,
+      )
+    }
+  }, [
+    agregarAbierto,
+    procesandoAgregar,
+  ])
+
   const estudiantesInscritos =
     useMemo(
       () =>
@@ -471,11 +542,135 @@ function AdminPrincipalActivityDetail() {
       ],
     )
 
+  /*
+   * Estudiantes que todavía no forman parte de la actividad.
+   * Se excluyen por número de cuenta para no ofrecer duplicados.
+   */
+  const estudiantesElegibles =
+    useMemo(() => {
+      const cuentasInscritas =
+        new Set(
+          estudiantesInscritos.map(
+            ({ asistencia }) =>
+              prepararTexto(
+                asistencia.numeroCuenta,
+              ),
+          ),
+        )
+
+      return estudiantes.filter(
+        (estudiante) => {
+          const cuenta =
+            prepararTexto(
+              estudiante?.datosPersonales
+                ?.numeroCuenta,
+            )
+
+          return (
+            cuenta &&
+            !cuentasInscritas.has(cuenta)
+          )
+        },
+      )
+    }, [
+      estudiantes,
+      estudiantesInscritos,
+    ])
+
   function reintentarCarga() {
     setRecarga(
       (valorActual) =>
         valorActual + 1,
     )
+  }
+
+  function abrirAgregarEstudiante() {
+    if (
+      procesandoMarcacion ||
+      procesandoAgregar
+    ) {
+      return
+    }
+
+    setBusquedaAgregar('')
+    setAgregarAbierto(true)
+  }
+
+  function cerrarAgregarEstudiante() {
+    if (procesandoAgregar) {
+      return
+    }
+
+    setAgregarAbierto(false)
+  }
+
+  async function seleccionarEstudianteParaAgregar(
+    estudiante,
+  ) {
+    const datos =
+      estudiante?.datosPersonales ?? {}
+
+    const numeroCuenta =
+      prepararTexto(datos.numeroCuenta)
+
+    const nombre =
+      datos.nombreCompleto || numeroCuenta
+
+    if (actividadEstaFinalizada) {
+      setAgregarAbierto(false)
+
+      setAccionPendiente({
+        tipo: TIPO_AGREGAR,
+        estudiante,
+        asistencia: null,
+      })
+
+      setDialogoAbierto(true)
+      return
+    }
+
+    setProcesandoAgregar(true)
+
+    try {
+      const resultados =
+        await agregarInvitadosActividad(
+          actividad.id,
+          [numeroCuenta],
+        )
+
+      const resultado = resultados[0]
+
+      setAgregarAbierto(false)
+
+      if (resultado?.ok) {
+        notificarExito({
+          id: `invitar-${actividad.id}-${numeroCuenta}`,
+          titulo: 'Estudiante agregado',
+          descripcion: `Se inscribió a ${nombre} en la actividad.`,
+        })
+
+        reintentarCarga()
+      } else {
+        notificarError({
+          id: `error-invitar-${actividad.id}-${numeroCuenta}`,
+          titulo: 'No fue posible agregar al estudiante',
+          descripcion:
+            prepararTexto(resultado?.mensaje) ||
+            'Intenta nuevamente.',
+        })
+      }
+    } catch (errorAgregar) {
+      notificarError({
+        id: `error-invitar-${actividad.id}-${numeroCuenta}`,
+        titulo: 'No fue posible agregar al estudiante',
+        descripcion:
+          errorAgregar instanceof Error
+            ? errorAgregar.message
+            : 'Ocurrió un error inesperado.',
+      })
+    } finally {
+      setProcesandoAgregar(false)
+    }
   }
 
   // Abre el formulario correspondiente a esta actividad.
@@ -494,7 +689,10 @@ function AdminPrincipalActivityDetail() {
     abierto,
   ) {
     if (
-      procesandoMarcacion &&
+      (
+        procesandoMarcacion ||
+        procesandoAgregar
+      ) &&
       !abierto
     ) {
       return
@@ -660,6 +858,80 @@ function AdminPrincipalActivityDetail() {
     }
   }
 
+  async function confirmarAgregar(
+    evento,
+  ) {
+    evento.preventDefault()
+
+    if (
+      accionPendiente?.tipo !==
+        TIPO_AGREGAR ||
+      !actividad?.id ||
+      procesandoAgregar
+    ) {
+      return
+    }
+
+    const datosPersonales =
+      accionPendiente?.estudiante
+        ?.datosPersonales ?? {}
+
+    const numeroCuenta =
+      prepararTexto(
+        datosPersonales.numeroCuenta,
+      )
+
+    const nombreEstudiante =
+      prepararTexto(
+        datosPersonales.nombreCompleto,
+      ) || numeroCuenta
+
+    setProcesandoAgregar(true)
+
+    try {
+      const respuesta =
+        await agregarEstudianteActividad(
+          actividad.id,
+          numeroCuenta,
+        )
+
+      setDialogoAbierto(false)
+
+      notificarExito({
+        id:
+          `agregar-estudiante-${actividad.id}-${numeroCuenta}`,
+
+        titulo:
+          'Estudiante agregado',
+
+        descripcion:
+          prepararTexto(
+            respuesta?.mensaje,
+          ) ||
+          `Se agregó a ${nombreEstudiante} y se acreditaron ${formatearHoras(
+            horasAcreditables,
+          )}.`,
+      })
+
+      reintentarCarga()
+    } catch (errorAgregar) {
+      notificarError({
+        id:
+          `error-agregar-estudiante-${actividad.id}-${numeroCuenta}`,
+
+        titulo:
+          'No fue posible agregar al estudiante',
+
+        descripcion:
+          errorAgregar instanceof Error
+            ? errorAgregar.message
+            : 'Ocurrió un error inesperado al agregar al estudiante.',
+      })
+    } finally {
+      setProcesandoAgregar(false)
+    }
+  }
+
   if (cargando) {
     return (
       <div className="admin-activity-detail-page">
@@ -809,8 +1081,50 @@ function AdminPrincipalActivityDetail() {
       actividad.horasAcreditables,
     )
 
+  const nombresCarreras = (
+    actividad.carreras ?? []
+  ).map((carreraId) => {
+    const carrera =
+      carrerasDisponibles.find(
+        (elemento) =>
+          elemento.id === carreraId,
+      )
+
+    return carrera?.nombre ?? `Carrera ${carreraId}`
+  })
+
   const procesando =
-    Boolean(procesandoMarcacion)
+    Boolean(procesandoMarcacion) ||
+    procesandoAgregar
+
+  const actividadEstaFinalizada =
+    estadoNormalizado === 'finalizada'
+
+  const terminoBusquedaAgregar =
+    normalizarBusqueda(busquedaAgregar)
+
+  const estudiantesElegiblesVisibles =
+    terminoBusquedaAgregar
+      ? estudiantesElegibles.filter(
+          (estudiante) => {
+            const datos =
+              estudiante?.datosPersonales ?? {}
+
+            return [
+              datos.nombreCompleto,
+              datos.primerNombre,
+              datos.segundoNombre,
+              datos.primerApellido,
+              datos.segundoApellido,
+              datos.numeroCuenta,
+            ].some((campo) =>
+              normalizarBusqueda(campo).includes(
+                terminoBusquedaAgregar,
+              ),
+            )
+          },
+        )
+      : estudiantesElegibles
 
   const estudianteDialogo =
     accionPendiente?.estudiante
@@ -826,7 +1140,14 @@ function AdminPrincipalActivityDetail() {
 
   const numeroCuentaDialogo =
     asistenciaDialogo?.numeroCuenta ||
+    prepararTexto(
+      estudianteDialogo.numeroCuenta,
+    ) ||
     'Sin número de cuenta'
+
+  const dialogoEsAgregar =
+    accionPendiente?.tipo ===
+    TIPO_AGREGAR
 
   const dialogoEsEntrada =
     accionPendiente?.tipo ===
@@ -889,6 +1210,13 @@ function AdminPrincipalActivityDetail() {
               >
                 {nombreEstado}
               </span>
+
+              {actividad.esPrivada && (
+                <span className="admin-activity-detail-badge admin-activity-detail-badge--private">
+                  Privada
+                </span>
+              )}
+
               {/* El estado de los cupos solo es necesario mientras la actividad está programada. */}
               {estadoNormalizado ===
                 'programada' && (
@@ -991,6 +1319,13 @@ function AdminPrincipalActivityDetail() {
               </div>
             </div>
           </dl>
+
+          {nombresCarreras.length > 0 && (
+            <p className="admin-activity-detail-careers">
+              <strong>Carreras:</strong>{' '}
+              {nombresCarreras.join(', ')}
+            </p>
+          )}
         </section>
 
         <aside
@@ -1079,6 +1414,8 @@ function AdminPrincipalActivityDetail() {
         </aside>
       </div>
 
+      <ActivityAccessPanel actividad={actividad} />
+
       <section
         className="admin-activity-detail-card admin-activity-detail-students"
         aria-labelledby="activity-students-title"
@@ -1088,12 +1425,27 @@ function AdminPrincipalActivityDetail() {
             Estudiantes inscritos
           </h2>
 
-          <span>
-            {cantidadInscritos}{' '}
-            {cantidadInscritos === 1
-              ? 'estudiante'
-              : 'estudiantes'}
-          </span>
+          <div className="admin-activity-detail-students__tools">
+            <span>
+              {cantidadInscritos}{' '}
+              {cantidadInscritos === 1
+                ? 'estudiante'
+                : 'estudiantes'}
+            </span>
+
+            {estadoNormalizado !== 'cancelada' && (
+              <button
+                className="admin-activity-detail-students__add"
+                type="button"
+                onClick={
+                  abrirAgregarEstudiante
+                }
+              >
+                <UserPlus aria-hidden="true" />
+                Agregar estudiante
+              </button>
+            )}
+          </div>
         </div>
 
         {cantidadInscritos > 0 && (
@@ -1445,6 +1797,180 @@ function AdminPrincipalActivityDetail() {
         )}
       </section>
 
+      {agregarAbierto && (
+        <div
+          className="admin-activity-detail-dialog__overlay"
+          data-state="open"
+          role="presentation"
+          onClick={(evento) => {
+            if (
+              evento.target ===
+              evento.currentTarget
+            ) {
+              cerrarAgregarEstudiante()
+            }
+          }}
+        >
+          <div
+            className="admin-activity-detail-dialog__content admin-activity-detail-picker"
+            data-state="open"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="agregar-estudiante-title"
+          >
+            <div className="admin-activity-detail-picker__heading">
+              <div className="admin-activity-detail-dialog__icon admin-activity-detail-dialog__icon--entry">
+                <UserPlus aria-hidden="true" />
+              </div>
+
+              <button
+                className="admin-activity-detail-picker__close"
+                type="button"
+                aria-label="Cerrar"
+                onClick={
+                  cerrarAgregarEstudiante
+                }
+              >
+                <X aria-hidden="true" />
+              </button>
+            </div>
+
+            <h2 id="agregar-estudiante-title">
+              Agregar estudiante
+            </h2>
+
+            <p className="admin-activity-detail-dialog__description">
+              {actividadEstaFinalizada
+                ? `La actividad ya finalizó. El estudiante quedará como asistente y se acreditarán ${formatearHoras(
+                    horasAcreditables,
+                  )} automáticamente.`
+                : 'El estudiante quedará inscrito en la actividad. Si aún no la ves, no aparecerá en el listado general hasta que esté agregado.'}
+            </p>
+
+            <label className="admin-activity-detail-students__search admin-activity-detail-picker__search">
+              <span className="sr-only">
+                Buscar estudiante
+              </span>
+
+              <div className="admin-activity-detail-students__search-control">
+                <Search aria-hidden="true" />
+
+                <input
+                  type="search"
+                  value={busquedaAgregar}
+                  placeholder="Buscar por nombre o número de cuenta"
+                  onChange={(evento) =>
+                    setBusquedaAgregar(
+                      evento.target.value,
+                    )
+                  }
+                />
+
+                {busquedaAgregar && (
+                  <button
+                    type="button"
+                    aria-label="Limpiar búsqueda"
+                    onClick={() =>
+                      setBusquedaAgregar('')
+                    }
+                  >
+                    <X aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            </label>
+
+            <div className="admin-activity-detail-picker__list">
+              {estudiantesElegiblesVisibles.length ===
+              0 ? (
+                <div className="admin-activity-detail-empty admin-activity-detail-picker__empty">
+                  <UsersRound aria-hidden="true" />
+
+                  <h3>
+                    {estudiantesElegibles.length ===
+                    0
+                      ? 'No hay estudiantes disponibles'
+                      : 'Ningún estudiante coincide'}
+                  </h3>
+
+                  <p>
+                    {estudiantesElegibles.length ===
+                    0
+                      ? 'Todos los estudiantes registrados ya forman parte de esta actividad.'
+                      : `No hay estudiantes que coincidan con "${busquedaAgregar}".`}
+                  </p>
+                </div>
+              ) : (
+                estudiantesElegiblesVisibles.map(
+                  (estudiante) => {
+                    const datos =
+                      estudiante
+                        ?.datosPersonales ?? {}
+
+                    const numeroCuenta =
+                      prepararTexto(
+                        datos.numeroCuenta,
+                      )
+
+                    const nombreCompleto =
+                      prepararTexto(
+                        datos.nombreCompleto,
+                      ) ||
+                      'Estudiante sin información'
+
+                    const carrera =
+                      prepararTexto(
+                        datos.carrera,
+                      ) ||
+                      'Carrera no disponible'
+
+                    return (
+                      <div
+                        className="admin-activity-detail-picker__row"
+                        key={numeroCuenta}
+                      >
+                        <span
+                          className="admin-activity-detail-student__avatar"
+                          aria-hidden="true"
+                        >
+                          {obtenerIniciales(
+                            nombreCompleto,
+                          )}
+                        </span>
+
+                        <div className="admin-activity-detail-picker__identity">
+                          <strong>
+                            {nombreCompleto}
+                          </strong>
+
+                          <small>
+                            {numeroCuenta} ·{' '}
+                            {carrera}
+                          </small>
+                        </div>
+
+                        <button
+                          className="admin-activity-detail-picker__add"
+                          type="button"
+                          onClick={() =>
+                            seleccionarEstudianteParaAgregar(
+                              estudiante,
+                            )
+                          }
+                        >
+                          <UserPlus aria-hidden="true" />
+                          Agregar
+                        </button>
+                      </div>
+                    )
+                  },
+                )
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       <AlertDialog.Root
         open={dialogoAbierto}
         onOpenChange={
@@ -1457,12 +1983,15 @@ function AdminPrincipalActivityDetail() {
           <AlertDialog.Content className="admin-activity-detail-dialog__content">
             <div
               className={
-                dialogoEsEntrada
+                dialogoEsEntrada ||
+                dialogoEsAgregar
                   ? 'admin-activity-detail-dialog__icon admin-activity-detail-dialog__icon--entry'
                   : 'admin-activity-detail-dialog__icon admin-activity-detail-dialog__icon--exit'
               }
             >
-              {dialogoEsEntrada ? (
+              {dialogoEsAgregar ? (
+                <UserPlus aria-hidden="true" />
+              ) : dialogoEsEntrada ? (
                 <LogIn aria-hidden="true" />
               ) : (
                 <LogOut aria-hidden="true" />
@@ -1470,17 +1999,23 @@ function AdminPrincipalActivityDetail() {
             </div>
 
             <AlertDialog.Title>
-              {dialogoEsEntrada
-                ? 'Confirmar entrada'
-                : 'Confirmar salida'}
+              {dialogoEsAgregar
+                ? 'Agregar estudiante'
+                : dialogoEsEntrada
+                  ? 'Confirmar entrada'
+                  : 'Confirmar salida'}
             </AlertDialog.Title>
 
             <AlertDialog.Description className="admin-activity-detail-dialog__description">
-              {dialogoEsEntrada
-                ? 'Se registrará manualmente la entrada del estudiante a esta actividad.'
-                : `Se registrará la salida y se acreditarán automáticamente ${formatearHoras(
+              {dialogoEsAgregar
+                ? `Se agregará al estudiante a esta actividad finalizada y se acreditarán automáticamente ${formatearHoras(
                     horasAcreditables,
-                  )}.`}
+                  )}.`
+                : dialogoEsEntrada
+                  ? 'Se registrará manualmente la entrada del estudiante a esta actividad.'
+                  : `Se registrará la salida y se acreditarán automáticamente ${formatearHoras(
+                      horasAcreditables,
+                    )}.`}
             </AlertDialog.Description>
 
             <div className="admin-activity-detail-dialog__student">
@@ -1515,14 +2050,17 @@ function AdminPrincipalActivityDetail() {
               <AlertDialog.Action asChild>
                 <button
                   className={
-                    dialogoEsEntrada
+                    dialogoEsEntrada ||
+                    dialogoEsAgregar
                       ? 'admin-activity-detail-dialog__confirm'
                       : 'admin-activity-detail-dialog__confirm admin-activity-detail-dialog__confirm--exit'
                   }
                   type="button"
                   disabled={procesando}
                   onClick={
-                    confirmarMarcacion
+                    dialogoEsAgregar
+                      ? confirmarAgregar
+                      : confirmarMarcacion
                   }
                 >
                   {procesando ? (
@@ -1530,6 +2068,8 @@ function AdminPrincipalActivityDetail() {
                       className="admin-activity-detail-action__loader"
                       aria-hidden="true"
                     />
+                  ) : dialogoEsAgregar ? (
+                    <UserPlus aria-hidden="true" />
                   ) : dialogoEsEntrada ? (
                     <LogIn aria-hidden="true" />
                   ) : (
@@ -1537,10 +2077,14 @@ function AdminPrincipalActivityDetail() {
                   )}
 
                   {procesando
-                    ? 'Registrando...'
-                    : dialogoEsEntrada
-                      ? 'Registrar entrada'
-                      : 'Registrar salida'}
+                    ? dialogoEsAgregar
+                      ? 'Agregando...'
+                      : 'Registrando...'
+                    : dialogoEsAgregar
+                      ? 'Agregar estudiante'
+                      : dialogoEsEntrada
+                        ? 'Registrar entrada'
+                        : 'Registrar salida'}
                 </button>
               </AlertDialog.Action>
             </div>

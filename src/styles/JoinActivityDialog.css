@@ -1,0 +1,160 @@
+.student-activities-key-button {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 15px;
+  color: #0b5688;
+  border: 1px solid #bcd9ea;
+  border-radius: 9px;
+  background: #eaf5fb;
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition:
+    background 150ms ease,
+    transform 150ms ease;
+}
+
+.student-activities-key-button:hover {
+  background: #dceffa;
+  transform: translateY(-1px);
+}
+
+.student-activities-key-button svg {
+  width: 17px;
+  height: 17px;
+}
+
+.student-activities-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin: -6px 0 14px;
+}
+
+.join-activity-dialog__overlay {
+  position: fixed;
+  z-index: 1200;
+  inset: 0;
+  background: rgb(4 22 36 / 68%);
+  backdrop-filter: blur(3px);
+}
+
+.join-activity-dialog__content {
+  width: min(calc(100vw - 32px), 430px);
+  position: fixed;
+  z-index: 1201;
+  top: 50%;
+  left: 50%;
+  padding: 24px;
+  border: 1px solid #cddde8;
+  border-radius: 13px;
+  background: #ffffff;
+  box-shadow:
+    0 24px 70px rgb(4 22 36 / 28%);
+  transform: translate(-50%, -50%);
+}
+
+.join-activity-dialog__icon {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  margin-bottom: 14px;
+  color: #0b5688;
+  border-radius: 11px;
+  background: #e2f0fa;
+}
+
+.join-activity-dialog__icon svg {
+  width: 21px;
+  height: 21px;
+}
+
+.join-activity-dialog__content h2 {
+  margin: 0;
+  color: #10283e;
+  font-size: 1.05rem;
+}
+
+.join-activity-dialog__description {
+  margin: 9px 0 16px;
+  color: #526b7d;
+  font-size: 0.78rem;
+  line-height: 1.6;
+}
+
+.join-activity-dialog__content form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.join-activity-dialog__content input {
+  min-height: 43px;
+  padding: 0 12px;
+  border: 1px solid #cddde8;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.8rem;
+}
+
+.join-activity-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 9px;
+}
+
+.join-activity-dialog__cancel,
+.join-activity-dialog__confirm {
+  min-height: 39px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.join-activity-dialog__cancel {
+  color: #314c61;
+  border: 1px solid #cdd6de;
+  background: #ffffff;
+}
+
+.join-activity-dialog__confirm {
+  color: #ffffff;
+  border: 1px solid #002b4f;
+  background: #002b4f;
+}
+
+.join-activity-dialog__confirm:disabled,
+.join-activity-dialog__cancel:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.join-activity-dialog__confirm svg,
+.join-activity-dialog__cancel svg {
+  width: 16px;
+  height: 16px;
+}
+
+.join-activity-dialog__confirm svg {
+  animation: join-activity-dialog-spin 900ms linear infinite;
+}
+
+.join-activity-dialog__cancel svg {
+  animation: none;
+}
+
+@keyframes join-activity-dialog-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

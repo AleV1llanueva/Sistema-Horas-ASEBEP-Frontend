@@ -1799,6 +1799,12 @@ function AdminPrincipalActivities() {
                                                                             'Actividad sin título'}
                                                                     </strong>
 
+                                                                    {actividad.esPrivada && (
+                                                                        <span className="admin-activity-private-badge">
+                                                                            Privada
+                                                                        </span>
+                                                                    )}
+
                                                                     <small>
                                                                         {
                                                                             actividad.horasAcreditables

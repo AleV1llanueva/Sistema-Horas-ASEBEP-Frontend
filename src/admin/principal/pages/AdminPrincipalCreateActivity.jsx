@@ -6,7 +6,7 @@ import {
   Plus,
   UsersRound,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Link,
   useNavigate,
@@ -21,6 +21,12 @@ import {
 import {
   crearActividad,
 } from '../services/adminActividadesService.js'
+import {
+  listarCarrerasDisponibles,
+} from '../services/adminEstudiantesService.js'
+import ActivityPrivacyFields, {
+  validarPrivacidad,
+} from '../components/ActivityPrivacyFields.jsx'
 import '../styles/AdminPrincipalCreateActivity.css'
 
 const FORMULARIO_INICIAL = {
@@ -32,6 +38,9 @@ const FORMULARIO_INICIAL = {
   horaFinalizacion: '',
   cuposDisponibles: '',
   horasAcreditables: '',
+  esPrivada: false,
+  carreras: [],
+  llaveAcceso: '',
 }
 
 const ID_CONFIRMACION_CANCELAR =
@@ -192,6 +201,14 @@ function validarFormulario(
       'Las horas deben ser un número entero entre 1 y 100.'
   }
 
+  const erroresPrivacidad =
+    validarPrivacidad(formulario)
+
+  if (erroresPrivacidad.length > 0) {
+    errores.privacidad =
+      erroresPrivacidad[0]
+  }
+
   return errores
 }
 
@@ -213,11 +230,70 @@ function AdminPrincipalCreateActivity() {
     setPublicando,
   ] = useState(false)
 
+  const [
+    carrerasDisponibles,
+    setCarrerasDisponibles,
+  ] = useState([])
+
+  const [
+    cargandoCarreras,
+    setCargandoCarreras,
+  ] = useState(true)
+
+  useEffect(() => {
+    let montado = true
+
+    listarCarrerasDisponibles()
+      .then((carreras) => {
+        if (montado) {
+          setCarrerasDisponibles(carreras)
+        }
+      })
+      .catch(() => {
+        if (montado) {
+          setCarrerasDisponibles([])
+        }
+      })
+      .finally(() => {
+        if (montado) {
+          setCargandoCarreras(false)
+        }
+      })
+
+    return () => {
+      montado = false
+    }
+  }, [])
+
   const formularioModificado =
-    Object.values(formulario).some(
-      (valor) =>
-        String(valor).trim() !== '',
+    Object.entries(formulario).some(
+      ([clave, valor]) => {
+        if (clave === 'esPrivada') {
+          return valor === true
+        }
+
+        if (Array.isArray(valor)) {
+          return valor.length > 0
+        }
+
+        return String(valor).trim() !== ''
+      },
     )
+
+  function actualizarPrivacidad(
+    campo,
+    valor,
+  ) {
+    setFormulario((formularioActual) => ({
+      ...formularioActual,
+      [campo]: valor,
+    }))
+
+    setErrores((erroresActuales) => ({
+      ...erroresActuales,
+      privacidad: '',
+    }))
+  }
 
   function actualizarCampo(evento) {
     const {
@@ -631,6 +707,19 @@ function AdminPrincipalCreateActivity() {
               </p>
             )}
           </div>
+
+          <ActivityPrivacyFields
+            valores={formulario}
+            onCambio={actualizarPrivacidad}
+            carreras={carrerasDisponibles}
+            cargandoCarreras={cargandoCarreras}
+          />
+
+          {errores.privacidad && (
+            <p className="admin-create-field__error">
+              {errores.privacidad}
+            </p>
+          )}
 
           <footer className="admin-create-activity-form__actions">
             <button

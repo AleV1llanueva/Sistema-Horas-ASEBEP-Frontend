@@ -69,3 +69,58 @@ export function esRolAdministrativo(rol) {
     obtenerRutaAdministrativaPorRol(rol),
   )
 }
+
+/*
+ * Indica si una ruta solicitada antes del login pertenece al área
+ * del rol autenticado. Evita reenviar a un becario al panel
+ * administrativo y viceversa.
+ */
+export function esDestinoPermitidoParaRol(rol, ruta) {
+  const rutaNormalizada = String(
+    ruta ?? '',
+  ).trim()
+
+  if (
+    !rutaNormalizada.startsWith('/') ||
+    rutaNormalizada.startsWith('//')
+  ) {
+    return false
+  }
+
+  const rolNormalizado = normalizarRol(rol)
+
+  const prefijosBecario = [
+    '/dashboard',
+    '/actividades',
+    '/aportaciones',
+    '/perfil',
+  ]
+
+  if (rolNormalizado === ROL_BECARIO) {
+    return prefijosBecario.some(
+      (prefijo) =>
+        rutaNormalizada === prefijo ||
+        rutaNormalizada.startsWith(
+          `${prefijo}/`,
+        ) ||
+        rutaNormalizada.startsWith(
+          `${prefijo}?`,
+        ),
+    )
+  }
+
+  if (esRolAdministrativo(rolNormalizado)) {
+    return (
+      rutaNormalizada ===
+        '/admin-principal' ||
+      rutaNormalizada.startsWith(
+        '/admin-principal/',
+      ) ||
+      rutaNormalizada.startsWith(
+        '/admin-principal?',
+      )
+    )
+  }
+
+  return false
+}

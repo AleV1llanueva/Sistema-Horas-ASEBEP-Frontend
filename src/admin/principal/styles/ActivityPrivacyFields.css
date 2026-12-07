@@ -1,0 +1,124 @@
+.activity-privacy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 4px 0 0;
+  padding: 18px;
+  border: 1px solid var(--admin-border);
+  border-radius: 11px;
+  background: #f8fbfd;
+}
+
+.activity-privacy legend {
+  padding: 0 6px;
+  color: var(--admin-text);
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.activity-privacy__toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  cursor: pointer;
+}
+
+.activity-privacy__toggle input {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: var(--admin-blue);
+}
+
+.activity-privacy__toggle span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.activity-privacy__toggle strong {
+  color: var(--admin-text);
+  font-size: 0.78rem;
+}
+
+.activity-privacy__toggle small,
+.activity-privacy__field small,
+.activity-privacy__hint {
+  color: var(--admin-muted);
+  font-size: 0.7rem;
+  line-height: 1.5;
+}
+
+.activity-privacy__field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.activity-privacy__field label,
+.activity-privacy__label {
+  color: var(--admin-text-soft);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.activity-privacy__field input[type='text'] {
+  min-height: 40px;
+  padding: 0 12px;
+  color: var(--admin-text);
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  background: var(--admin-white);
+  font: inherit;
+  font-size: 0.78rem;
+}
+
+.activity-privacy__field input[type='text']:focus-visible {
+  border-color: var(--admin-blue);
+  outline: 2px solid rgb(11 86 136 / 18%);
+}
+
+.activity-privacy__carreras {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 7px;
+}
+
+.activity-privacy__carrera {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid #e1e8ed;
+  border-radius: 8px;
+  background: var(--admin-white);
+  color: var(--admin-text-soft);
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.activity-privacy__carrera input {
+  accent-color: var(--admin-blue);
+}
+
+.activity-privacy__loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--admin-muted);
+  font-size: 0.72rem;
+}
+
+.activity-privacy__loading svg {
+  width: 15px;
+  height: 15px;
+  animation: activity-privacy-spin 900ms linear infinite;
+}
+
+@keyframes activity-privacy-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
