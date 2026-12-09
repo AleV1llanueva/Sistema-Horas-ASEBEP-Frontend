@@ -1681,8 +1681,21 @@ async function listarActividadesDesdeApi() {
   const respuesta =
     await apiFetch('/actividades?incluir_pasadas=true')
 
-  const coleccion = respuesta.data;
-  if (!coleccion) {
+  /*
+   * apiFetch ya devuelve el JSON parseado y GET /actividades responde
+   * con un arreglo plano. Se conservan los fallbacks a `.actividades`
+   * y `.data` por si el contrato se envuelve en el futuro.
+   */
+  const candidatas = [
+    respuesta,
+    respuesta?.actividades,
+    respuesta?.data,
+  ]
+
+  const coleccion =
+    candidatas.find(Array.isArray) ?? null
+
+  if (!Array.isArray(coleccion)) {
     throw new EstudianteActividadesError(
       'La API no devolvió una lista válida de actividades.',
     )

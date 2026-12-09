@@ -57,7 +57,7 @@
 .student-activities-tabs {
   display: grid;
   grid-template-columns:
-    repeat(3, minmax(0, 1fr));
+    repeat(4, minmax(0, 1fr));
   padding: 0 18px;
   border-bottom:
     1px solid #dbe2e8;
@@ -79,6 +79,8 @@
   font: inherit;
   font-size: 0.76rem;
   font-weight: 700;
+  line-height: 1.3;
+  text-align: center;
   cursor: pointer;
   transition:
     color 160ms ease,
@@ -102,15 +104,28 @@
   background: #f1f7fb;
 }
 
-.student-activities-tab--active {
+.student-activities-tab--active,
+.student-activities-tab--active:hover {
   color: #002b4f;
+  background: #e6f2fb;
 }
 
+/*
+ * En la cuadrícula 2×2 el acento inferior solo no basta: el tinte
+ * de fondo marca la pestaña activa por igual en ambas filas.
+ */
 .student-activities-tab--active::after {
+  right: 10px;
+  left: 10px;
   background: #4b91c4;
 }
 
-.student-activities-tab > span {
+.student-activities-tab__label {
+  min-width: 0;
+  text-wrap: balance;
+}
+
+.student-activities-tab__count {
   min-width: 24px;
   padding: 3px 7px;
   color: #0b5688;
@@ -1290,6 +1305,15 @@
 
 /* TABLETAS Y COMPUTADORAS PEQUEÑAS */
 @media (max-width: 1080px) {
+  /*
+   * Cuatro pestañas no caben cómodamente en tablet:
+   * pasan a una cuadrícula 2×2 sin desplazamiento lateral.
+   */
+  .student-activities-tabs {
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+  }
+
   .student-activity-card {
     grid-template-columns:
       70px
@@ -1378,19 +1402,24 @@
   }
 
   .student-activities-tabs {
-    overflow-x: auto;
     grid-template-columns:
-      repeat(
-        3,
-        minmax(155px, 1fr)
-      );
+      repeat(2, minmax(0, 1fr));
     padding: 0 8px;
   }
 
   .student-activities-tab {
     min-height: 54px;
-    padding: 8px 10px;
+    padding: 9px 10px;
     font-size: 0.7rem;
+  }
+
+  /*
+   * En pantallas angostas la etiqueta más larga
+   * ("Mis próximas actividades") ocupa dos líneas
+   * sin empujar el contador fuera de la pestaña.
+   */
+  .student-activities-tab__label {
+    flex: 1 1 auto;
   }
 
   .student-activities-search {

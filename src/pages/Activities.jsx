@@ -1864,60 +1864,58 @@ function Activities() {
           </div>
 
           <section className="student-activities-panel">
-            {/* Contenedor responsivo para las pestañas (Scroll Horizontal) */}
-            <div style={{ width: '100%', overflowX: 'auto', WebkitOverflowScrolling: 'touch', paddingBottom: '8px', marginBottom: '8px' }}>
-              <div
-                className="student-activities-tabs"
-                role="tablist"
-                aria-label="Vistas de actividades"
-                style={{ display: 'flex', whiteSpace: 'nowrap', minWidth: 'max-content' }}
-              >
-                {Object.entries(
-                  INFORMACION_VISTAS,
-                ).map(
-                  ([
-                    identificador,
-                    informacion,
-                  ]) => (
-                    <button
-                      key={
+            <div
+              className="student-activities-tabs"
+              role="tablist"
+              aria-label="Vistas de actividades"
+            >
+              {Object.entries(
+                INFORMACION_VISTAS,
+              ).map(
+                ([
+                  identificador,
+                  informacion,
+                ]) => (
+                  <button
+                    key={
+                      identificador
+                    }
+                    id={
+                      `tab-${identificador}`
+                    }
+                    type="button"
+                    role="tab"
+                    aria-selected={
+                      vistaActiva ===
+                      identificador
+                    }
+                    aria-controls="panel-actividades"
+                    className={
+                      vistaActiva ===
                         identificador
-                      }
-                      id={
-                        `tab-${identificador}`
-                      }
-                      type="button"
-                      role="tab"
-                      aria-selected={
-                        vistaActiva ===
-                        identificador
-                      }
-                      aria-controls="panel-actividades"
-                      className={
-                        vistaActiva ===
-                          identificador
-                          ? 'student-activities-tab student-activities-tab--active'
-                          : 'student-activities-tab'
-                      }
-                      onClick={() =>
-                        cambiarVista(
-                          identificador,
-                        )
-                      }
-                    >
+                        ? 'student-activities-tab student-activities-tab--active'
+                        : 'student-activities-tab'
+                    }
+                    onClick={() =>
+                      cambiarVista(
+                        identificador,
+                      )
+                    }
+                  >
+                    <span className="student-activities-tab__label">
                       {informacion.nombre}
+                    </span>
 
-                      <span>
-                        {
-                          actividades[
-                            identificador
-                          ].length
-                        }
-                      </span>
-                    </button>
-                  ),
-                )}
-              </div>
+                    <span className="student-activities-tab__count">
+                      {
+                        actividades[
+                          identificador
+                        ].length
+                      }
+                    </span>
+                  </button>
+                ),
+              )}
             </div>
 
             <div className="student-activities-search">
