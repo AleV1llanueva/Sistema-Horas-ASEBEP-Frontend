@@ -2,7 +2,6 @@ import * as AlertDialog from '@radix-ui/react-alert-dialog'
 import {
   ArrowLeft,
   CalendarDays,
-  Check,
   CheckCircle2,
   CircleX,
   Clock3,
@@ -38,14 +37,6 @@ import {
   obtenerAportacion,
   revisarAportacion,
 } from '../services/adminAportacionesService.js'
-
-import {
-  agruparMesesPorAnio,
-  alternarSeleccionMeses,
-  describirSeleccionMeses,
-  ESTADOS_MES,
-  nombreMes,
-} from '../services/mesesAportacion.js'
 
 import '../styles/AdminPrincipalContributionsDetail.css'
 
@@ -230,9 +221,9 @@ function AdminPrincipalContributionDetail() {
   ] = useState(null)
 
   const [
-    mesesSeleccionados,
-    setMesesSeleccionados,
-  ] = useState([])
+    mesesAprobados,
+    setMesesAprobados,
+  ] = useState('')
 
   const [
     justificacion,
@@ -345,26 +336,6 @@ function AdminPrincipalContributionDetail() {
   }
 
   /*
-   * Selección lineal de meses en el diálogo de aprobación:
-   * clic en un pendiente selecciona desde el primer pendiente hasta él;
-   * clic en el primero pendiente reduce la selección a ese mes.
-   */
-  function alternarMes(clave) {
-    if (procesandoRevision) {
-      return
-    }
-
-    setMesesSeleccionados((actual) =>
-      alternarSeleccionMeses({
-        meses: mesesCobrables,
-        primeroPendiente,
-        seleccion: actual,
-        claveClic: clave,
-      }),
-    )
-  }
-
-  /*
    * Abre la confirmación correspondiente.
    *
    * Las acciones solamente están disponibles
@@ -381,7 +352,7 @@ function AdminPrincipalContributionDetail() {
     }
 
     setAccionPendiente(accion)
-    setMesesSeleccionados([])
+    setMesesAprobados('')
     setJustificacion('')
     setDialogoAbierto(true)
   }
@@ -407,20 +378,20 @@ function AdminPrincipalContributionDetail() {
     accionPendiente ===
     ACCIONES_REVISION.APROBAR
 
-  const mesesCobrables =
-    registro?.aportacion?.meses ?? []
-
-  const primeroPendiente =
-    registro?.aportacion?.primero_pendiente ??
-    null
-
   const cantidadMeses =
-    mesesSeleccionados.length
+    Number(mesesAprobados)
 
   const mesesValidos =
-    esAprobacion
-      ? cantidadMeses > 0
-      : true
+    mesesAprobados !== '' &&
+    Number.isInteger(cantidadMeses) &&
+    cantidadMeses > 0
+
+  /*
+   * Hasta qué mes cubren las aportaciones del becario.
+   */
+  const cubiertoHastaTexto =
+    registro?.aportacion?.cubierto_hasta_texto ??
+    null
 
   const justificacionPreparada =
     justificacion.trim()
@@ -950,61 +921,27 @@ function AdminPrincipalContributionDetail() {
                   </div>
                 </div>
               )}
-          </dl>
 
-          {/* Estado de los meses cobrables del becario. */}
-          {mesesCobrables.length > 0 && (
-            <section className="admin-contribution-detail-description">
-              <h3>
-                Estado de los meses
-              </h3>
+            <div className="admin-contribution-detail-fact">
+              <span
+                className="admin-contribution-detail-fact__icon"
+                aria-hidden="true"
+              >
+                <CalendarDays />
+              </span>
 
-              <div className="admin-contribution-detail-months">
-                {agruparMesesPorAnio(
-                  mesesCobrables,
-                ).map((grupo) => (
-                  <div
-                    key={grupo.anio}
-                    className="admin-contribution-detail-months__group"
-                  >
-                    <p className="admin-contribution-detail-months__year">
-                      {grupo.anio}
-                    </p>
+              <div>
+                <dt>
+                  Aportaciones cubiertas hasta
+                </dt>
 
-                    <ul className="admin-contribution-detail-months__list">
-                      {grupo.meses.map((mes) => (
-                        <li
-                          key={mes.clave}
-                          className={
-                            `admin-contribution-detail-month admin-contribution-detail-month--${mes.estado}`
-                          }
-                          title={
-                            mes.estado === ESTADOS_MES.PAGADO
-                              ? 'Mes pagado'
-                              : mes.estado === ESTADOS_MES.NO_INICIADO
-                                ? 'Mes por adelantado'
-                                : 'Mes pendiente'
-                          }
-                        >
-                          {mes.estado ===
-                            ESTADOS_MES.PAGADO && (
-                            <Check
-                              className="admin-contribution-detail-month__icon"
-                              aria-label="Pagado"
-                            />
-                          )}
-
-                          <span>
-                            {nombreMes(mes.mes)}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
+                <dd>
+                  {cubiertoHastaTexto ||
+                    'Sin meses cubiertos'}
+                </dd>
               </div>
-            </section>
-          )}
+            </div>
+          </dl>
 
           {/*
             Justificación registrada por el administrador
@@ -1271,121 +1208,40 @@ function AdminPrincipalContributionDetail() {
             </AlertDialog.Description>
 
             {esAprobacion && (
-              <div className="admin-contribution-review-dialog__field">
+              <label className="admin-contribution-review-dialog__field">
                 <span>
                   Meses que serán aprobados
                 </span>
 
-                {mesesCobrables.length === 0 ? (
-                  <small>
-                    El becario no tiene un periodo de beca válido; no se
-                    pueden seleccionar meses.
-                  </small>
-                ) : (
-                  <>
-                    <div className="admin-contribution-review-dialog__months">
-                      {agruparMesesPorAnio(
-                        mesesCobrables,
-                      ).map((grupo) => (
-                        <div
-                          key={grupo.anio}
-                          className="admin-contribution-review-dialog__month-group"
-                        >
-                          <p className="admin-contribution-review-dialog__year">
-                            {grupo.anio}
-                          </p>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  inputMode="numeric"
+                  value={mesesAprobados}
+                  disabled={
+                    procesandoRevision
+                  }
+                  aria-invalid={
+                    mesesAprobados !== '' &&
+                    !mesesValidos
+                  }
+                  placeholder="Ejemplo: 2"
+                  onChange={(evento) =>
+                    setMesesAprobados(
+                      evento.target.value,
+                    )
+                  }
+                />
 
-                          <div className="admin-contribution-review-dialog__month-list">
-                            {grupo.meses.map((mes) => {
-                              const pagado =
-                                mes.estado ===
-                                ESTADOS_MES.PAGADO
-
-                              const seleccionado =
-                                mesesSeleccionados.includes(
-                                  mes.clave,
-                                )
-
-                              /*
-                               * Se pueden seleccionar los meses pendientes y
-                               * los que aún no inician (pago por adelantado).
-                               */
-                              const seleccionable =
-                                !pagado &&
-                                primeroPendiente !==
-                                  null &&
-                                mes.clave >=
-                                  primeroPendiente
-
-                              return (
-                                <button
-                                  key={mes.clave}
-                                  type="button"
-                                  className={
-                                    `admin-contribution-review-dialog__month admin-contribution-review-dialog__month--${mes.estado}` +
-                                    (seleccionado
-                                      ? ' admin-contribution-review-dialog__month--selected'
-                                      : '')
-                                  }
-                                  disabled={
-                                    pagado ||
-                                    !seleccionable ||
-                                    procesandoRevision
-                                  }
-                                  aria-pressed={
-                                    seleccionado
-                                  }
-                                  title={
-                                    pagado
-                                      ? 'Mes ya pagado'
-                                      : mes.estado ===
-                                          ESTADOS_MES.NO_INICIADO
-                                        ? 'Mes por adelantado'
-                                        : 'Seleccionar'
-                                  }
-                                  onClick={() =>
-                                    alternarMes(
-                                      mes.clave,
-                                    )
-                                  }
-                                >
-                                  {pagado && (
-                                    <Check
-                                      className="admin-contribution-review-dialog__month-icon"
-                                      aria-label="Pagado"
-                                    />
-                                  )}
-
-                                  {nombreMes(
-                                    mes.mes,
-                                  )}
-                                </button>
-                              )
-                            })}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-
-                    <p
-                      className="admin-contribution-review-dialog__summary"
-                      aria-live="polite"
-                    >
-                      {mesesSeleccionados.length >
-                      0
-                        ? describirSeleccionMeses(
-                          {
-                            meses:
-                              mesesCobrables,
-                            seleccion:
-                              mesesSeleccionados,
-                          },
-                        )
-                        : 'Selecciona hasta qué mes se aprueba el comprobante. Los meses con ✓ ya están pagados; los meses futuros se pagan por adelantado.'}
-                    </p>
-                  </>
-                )}
-              </div>
+                <small>
+                  Debe ser un número entero
+                  mayor que cero.
+                  {cubiertoHastaTexto
+                    ? ` Las aportaciones del becario están cubiertas hasta ${cubiertoHastaTexto}.`
+                    : ' El becario no tiene meses cubiertos aún.'}
+                </small>
+              </label>
             )}
 
             <label className="admin-contribution-review-dialog__field">

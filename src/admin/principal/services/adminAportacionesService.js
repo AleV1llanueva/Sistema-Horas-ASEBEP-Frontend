@@ -309,6 +309,20 @@ function normalizarAportacion(
         aportacion.primero_pendiente,
       ) || null,
 
+    /*
+     * Hasta qué mes cubren las aportaciones del becario
+     * (clave YYYY-MM y texto legible, p. ej. "Noviembre 2026").
+     */
+    cubierto_hasta:
+      prepararTexto(
+        aportacion.cubierto_hasta,
+      ) || null,
+
+    cubierto_hasta_texto:
+      prepararTexto(
+        aportacion.cubierto_hasta_texto,
+      ) || null,
+
     nombre_estudiante:
       prepararTexto(
         aportacion.nombre_estudiante,
@@ -904,9 +918,34 @@ function calcularMesesSimulados(aportacion, todas) {
     (item) => item.estado !== 'pagado',
   )
 
+  const pagadosLista = mesesConEstado.filter(
+    (item) => item.estado === 'pagado',
+  )
+  const ultimoPagado =
+    pagadosLista[pagadosLista.length - 1] ?? null
+
+  const NOMBRES_MES = [
+    'Enero',
+    'Febrero',
+    'Marzo',
+    'Abril',
+    'Mayo',
+    'Junio',
+    'Julio',
+    'Agosto',
+    'Septiembre',
+    'Octubre',
+    'Noviembre',
+    'Diciembre',
+  ]
+
   return {
     meses: mesesConEstado,
     primero_pendiente: pendiente?.clave ?? null,
+    cubierto_hasta: ultimoPagado?.clave ?? null,
+    cubierto_hasta_texto: ultimoPagado
+      ? `${NOMBRES_MES[ultimoPagado.mes - 1]} ${ultimoPagado.anio}`
+      : null,
   }
 }
 
