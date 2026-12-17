@@ -1,7 +1,5 @@
 import {
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   CircleX,
   Clock3,
   Download,
@@ -13,7 +11,6 @@ import {
 
 import {
   useEffect,
-  useMemo,
   useState,
 } from 'react'
 
@@ -32,13 +29,21 @@ import {
   listarAportacionesPaginadas,
 } from '../services/adminAportacionesService.js'
 
+import AdminPagination from '../../shared/components/AdminPagination.jsx'
+
 import '../styles/AdminPrincipalContributions.css'
 
 /*
- * Cantidad máxima de aportaciones
- * mostradas en cada página.
+ * Cantidad de aportaciones mostradas en cada página.
+ * El usuario puede cambiarla con el selector de la barra de paginación.
  */
-const APORTACIONES_POR_PAGINA = 4
+const APORTACIONES_POR_PAGINA = 10
+
+const OPCIONES_POR_PAGINA = Object.freeze([
+  10,
+  20,
+  50,
+])
 
 /*
  * Configuración de las pestañas.
@@ -306,6 +311,11 @@ function AdminPrincipalContributions() {
   ] = useState(1)
 
   const [
+    porPagina,
+    setPorPagina,
+  ] = useState(APORTACIONES_POR_PAGINA)
+
+  const [
     totalResultados,
     setTotalResultados,
   ] = useState(0)
@@ -365,7 +375,7 @@ function AdminPrincipalContributions() {
         try {
           const pagina = await listarAportacionesPaginadas({
             pagina: paginaActual,
-            limite: APORTACIONES_POR_PAGINA,
+            limite: porPagina,
             busqueda: busquedaAplicada,
             estado: pestanaActiva,
           })
@@ -428,6 +438,7 @@ function AdminPrincipalContributions() {
       paginaActual,
       pestanaActiva,
       busquedaAplicada,
+      porPagina,
     ],
   )
 
@@ -499,35 +510,14 @@ function AdminPrincipalContributions() {
   const existenResultados =
     aportaciones.length > 0
 
-  /*
-   * Construye los botones numéricos
-   * de la paginación.
-   */
-  const paginasDisponibles =
-    useMemo(
-      () =>
-        Array.from(
-          {
-            length: totalPaginas,
-          },
-          (_, indice) => indice + 1,
-        ),
-      [totalPaginas],
-    )
-
   const primerResultado =
     totalResultados === 0
       ? 0
-      : (
-          paginaActual - 1
-        ) *
-          APORTACIONES_POR_PAGINA +
-        1
+      : (paginaActual - 1) * porPagina + 1
 
   const ultimoResultado =
     Math.min(
-      paginaActual *
-        APORTACIONES_POR_PAGINA,
+      paginaActual * porPagina,
       totalResultados,
     )
 
@@ -548,11 +538,27 @@ function AdminPrincipalContributions() {
    */
   function actualizarBusqueda(evento) {
     setBusqueda(evento.target.value)
+    setPaginaActual(1)
   }
 
   function limpiarFiltro() {
     setBusqueda('')
     setBusquedaAplicada('')
+    setPaginaActual(1)
+  }
+
+  /*
+   * Cambia la cantidad de registros por página
+   * y vuelve a la primera página.
+   */
+  function cambiarPorPagina(evento) {
+    const valor = Number(evento.target.value)
+
+    if (!OPCIONES_POR_PAGINA.includes(valor)) {
+      return
+    }
+
+    setPorPagina(valor)
     setPaginaActual(1)
   }
 
@@ -1084,7 +1090,7 @@ function AdminPrincipalContributions() {
           !mensajeError &&
           existenResultados && (
             <footer className="admin-contributions-pagination">
-              <p>
+              <p className="admin-contributions-pagination__summary">
                 Mostrando{' '}
                 {primerResultado} a{' '}
                 {ultimoResultado} de{' '}
@@ -1094,83 +1100,41 @@ function AdminPrincipalContributions() {
                   : 'resultados'}
               </p>
 
-              <nav aria-label="Paginación de aportaciones">
-                <button
-                  type="button"
-                  title="Página anterior"
-                  aria-label="Ir a la página anterior"
-                  disabled={
-                    paginaActual === 1
-                  }
-                  onClick={() =>
-                    setPaginaActual(
-                      (pagina) =>
-                        Math.max(
-                          1,
-                          pagina - 1,
-                        ),
-                    )
-                  }
-                >
-                  <ChevronLeft
-                    aria-hidden="true"
-                  />
-                </button>
+              <div className="admin-contributions-pagination__controls">
+                <label className="admin-contributions-pagination__size">
+                  <span>
+                    Mostrar
+                  </span>
 
-                {paginasDisponibles.map(
-                  (pagina) => (
-                    <button
-                      key={pagina}
-                      className={
-                        pagina ===
-                        paginaActual
-                          ? 'admin-contributions-pagination__page admin-contributions-pagination__page--active'
-                          : 'admin-contributions-pagination__page'
-                      }
-                      type="button"
-                      aria-label={
-                        `Ir a la página ${pagina}`
-                      }
-                      aria-current={
-                        pagina ===
-                        paginaActual
-                          ? 'page'
-                          : undefined
-                      }
-                      onClick={() =>
-                        setPaginaActual(
-                          pagina,
-                        )
-                      }
-                    >
-                      {pagina}
-                    </button>
-                  ),
-                )}
+                  <select
+                    value={porPagina}
+                    aria-label="Cantidad de aportaciones por página"
+                    onChange={cambiarPorPagina}
+                  >
+                    {OPCIONES_POR_PAGINA.map(
+                      (opcion) => (
+                        <option
+                          key={opcion}
+                          value={opcion}
+                        >
+                          {opcion}
+                        </option>
+                      ),
+                    )}
+                  </select>
 
-                <button
-                  type="button"
-                  title="Página siguiente"
-                  aria-label="Ir a la página siguiente"
-                  disabled={
-                    paginaActual ===
-                    totalPaginas
-                  }
-                  onClick={() =>
-                    setPaginaActual(
-                      (pagina) =>
-                        Math.min(
-                          totalPaginas,
-                          pagina + 1,
-                        ),
-                    )
-                  }
-                >
-                  <ChevronRight
-                    aria-hidden="true"
-                  />
-                </button>
-              </nav>
+                  <span>
+                    por página
+                  </span>
+                </label>
+
+                <AdminPagination
+                  paginaActual={paginaActual}
+                  totalPaginas={totalPaginas}
+                  cambiarPagina={setPaginaActual}
+                  etiqueta="Paginación de aportaciones"
+                />
+              </div>
             </footer>
           )}
       </section>

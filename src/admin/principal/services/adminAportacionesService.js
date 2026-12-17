@@ -1180,12 +1180,33 @@ export async function listarAportacionesPorEstudiante(numeroCuenta, nombreComple
     );
   }
 
-  const aportacionesRecibidas = await peticionApi('/aportaciones/pendientes');
+  /*
+   * Filtra por número de cuenta en el servidor y recorre las páginas
+   * necesarias, en lugar de descargar el listado administrativo completo.
+   */
+  const aportacionesRecibidas = [];
+  const limite = 100;
 
-  if (!Array.isArray(aportacionesRecibidas)) {
-    throw new AportacionAdminError(
-      'El servidor no devolvió una lista válida de aportaciones.',
+  for (let pagina = 1; ; pagina += 1) {
+    const respuesta = await peticionApi(
+      `/aportaciones/pendientes?${new URLSearchParams({
+        pagina: String(pagina),
+        limite: String(limite),
+        busqueda: cuenta,
+      }).toString()}`,
     );
+
+    if (!Array.isArray(respuesta?.elementos)) {
+      throw new AportacionAdminError(
+        'El servidor no devolvió una lista válida de aportaciones.',
+      );
+    }
+
+    aportacionesRecibidas.push(...respuesta.elementos);
+
+    if (pagina >= Number(respuesta.total_paginas || 0)) {
+      break;
+    }
   }
 
   const aportacionesEstudiante = aportacionesRecibidas.filter(

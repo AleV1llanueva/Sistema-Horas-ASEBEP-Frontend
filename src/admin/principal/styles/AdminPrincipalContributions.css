@@ -700,81 +700,64 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 18px;
+  flex-wrap: wrap;
+  gap: 14px 18px;
   padding: 13px 18px;
   border-top:
     1px solid var(--admin-border);
   background: #fbfcfd;
 }
 
-.admin-contributions-pagination p {
+/*
+ * El resumen nunca debe partirse en varias líneas: si no cabe
+ * junto a los controles, baja completo a otra fila.
+ */
+.admin-contributions-pagination__summary {
   margin: 0;
   color: var(--admin-text-soft);
   font-size: var(--admin-text-sm);
+  font-variant-numeric: tabular-nums;
   line-height: 1.4;
+  white-space: nowrap;
 }
 
-.admin-contributions-pagination nav {
+.admin-contributions-pagination__controls {
   display: flex;
   align-items: center;
-  gap: 7px;
+  flex-wrap: wrap;
+  gap: 10px 14px;
 }
 
-.admin-contributions-pagination
-  nav
-  button {
-  min-width: 34px;
-  height: 34px;
-  display: inline-grid;
-  place-items: center;
-  padding: 0 9px;
+.admin-contributions-pagination__size {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: var(--admin-text-soft);
+  font-size: var(--admin-text-sm);
+  white-space: nowrap;
+}
+
+.admin-contributions-pagination__size select {
+  min-width: 60px;
+  height: 38px;
+  padding: 0 8px;
+  color: var(--admin-navy);
   border:
-    1px solid #cbd8e1;
-  border-radius: 7px;
+    1px solid var(--admin-border-strong);
+  border-radius:
+    var(--admin-radius-sm);
   background: var(--admin-white);
   font: inherit;
   font-size: var(--admin-text-sm);
-  font-weight: 740;
+  font-weight: 650;
   cursor: pointer;
-  transition:
-    color 150ms ease,
-    border-color 150ms ease,
-    background 150ms ease,
-    transform 150ms ease;
 }
 
-.admin-contributions-pagination
-  nav
-  button:hover:not(:disabled) {
-  color: var(--admin-navy);
-  border-color: #acc7d9;
-  background: var(--admin-hover);
-  transform: translateY(-1px);
-}
-
-.admin-contributions-pagination
-  nav
-  button:disabled {
-  color: #a3afb8;
-  background: #f4f6f7;
-  cursor: not-allowed;
-  opacity: 0.7;
-}
-
-.admin-contributions-pagination
-  nav
-  button
-  svg {
-  width: 16px;
-  height: 16px;
-}
-
-.admin-contributions-pagination
-  .admin-contributions-pagination__page--active {
-  color: var(--admin-white);
-  border-color: var(--admin-blue);
-  background: var(--admin-blue);
+.admin-contributions-pagination__size select:focus-visible {
+  outline:
+    3px solid
+    rgb(75 145 196 / 28%);
+  outline-offset: 1px;
 }
 
 /* Enfoque mediante teclado */
@@ -1036,22 +1019,25 @@
   }
 
   .admin-contributions-pagination {
-    align-items: flex-start;
+    align-items: stretch;
     flex-direction: column;
+    gap: 12px;
     padding: 14px 15px;
   }
 
-  .admin-contributions-pagination nav {
+  .admin-contributions-pagination__controls {
+    justify-content: space-between;
     width: 100%;
-    justify-content: flex-end;
-    overflow-x: auto;
-    padding: 2px;
   }
 
   /* WCAG 2.5.8: el área de toque debe medir al menos 44x44px */
   .admin-contribution-actions button,
   .admin-contributions-pagination nav button {
     min-width: 44px;
+    min-height: 44px;
+  }
+
+  .admin-contributions-pagination__size select {
     min-height: 44px;
   }
 }
@@ -1080,6 +1066,11 @@
     gap: 8px;
     padding-right: 10px;
     padding-left: 10px;
+  }
+
+  .admin-contributions-pagination__controls {
+    align-items: stretch;
+    flex-direction: column;
   }
 
   .admin-contributions-pagination nav {
