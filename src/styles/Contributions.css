@@ -7,12 +7,20 @@
 
 /* ENCABEZADO DEL MÓDULO */
 .student-contributions-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
   animation:
     student-contributions-entry
     500ms ease-out both;
 }
 
-.student-contributions-heading > p {
+.student-contributions-heading__copy {
+  min-width: 0;
+}
+
+.student-contributions-heading > .student-contributions-heading__copy > p {
   margin: 0 0 7px;
   color: #4b91c4;
   font-size: 0.7rem;
@@ -29,13 +37,61 @@
   letter-spacing: -0.045em;
 }
 
-.student-contributions-heading > span {
+.student-contributions-heading > .student-contributions-heading__copy > span {
   display: block;
   max-width: 760px;
   margin-top: 9px;
   color: #6c7a88;
   font-size: 0.84rem;
   line-height: 1.6;
+}
+
+/* ACCIÓN PRINCIPAL: ENVIAR APORTACIÓN */
+.student-contributions-cta {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: 8px;
+  padding: 0 20px;
+  color: #ffffff;
+  border: 1px solid #002b4f;
+  border-radius: 9px;
+  background: #002b4f;
+  box-shadow:
+    0 8px 18px
+    rgb(0 43 79 / 16%);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    background 160ms ease,
+    transform 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.student-contributions-cta svg {
+  width: 18px;
+  height: 18px;
+}
+
+.student-contributions-cta:hover {
+  border-color: #063d68;
+  background: #063d68;
+  box-shadow:
+    0 10px 22px
+    rgb(0 43 79 / 20%);
+  transform: translateY(-1px);
+}
+
+.student-contributions-cta:focus-visible {
+  outline:
+    3px solid
+    rgb(75 145 196 / 28%);
+  outline-offset: 2px;
 }
 
 /* RESUMEN DEL SALDO PENDIENTE */
@@ -156,93 +212,6 @@
     600ms 110ms ease-out both;
 }
 
-/* PESTAÑAS */
-.student-contributions-tabs {
-  display: grid;
-  padding: 0 18px;
-  border-bottom: 1px solid #dbe2e8;
-  background: #fbfcfd;
-}
-
-/* La vista actual utiliza únicamente dos pestañas. */
-.student-contributions-tabs--two {
-  grid-template-columns:
-    repeat(2, minmax(0, 1fr));
-}
-
-.student-contributions-tab {
-  min-width: 0;
-  min-height: 58px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  gap: 8px;
-  padding: 10px 14px;
-  color: #6c7a88;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-align: center;
-  cursor: pointer;
-  transition:
-    color 160ms ease,
-    background 160ms ease;
-}
-
-.student-contributions-tab::after {
-  width: 0;
-  height: 3px;
-  position: absolute;
-  right: 50%;
-  bottom: 0;
-  left: 50%;
-  border-radius: 3px 3px 0 0;
-  background: #1683cc;
-  content: '';
-  transition:
-    right 180ms ease,
-    left 180ms ease,
-    width 180ms ease;
-}
-
-.student-contributions-tab:hover {
-  color: #0b5688;
-  background: #f3f8fb;
-}
-
-.student-contributions-tab--active {
-  color: #002b4f;
-}
-
-.student-contributions-tab--active::after {
-  width: auto;
-  right: 12%;
-  left: 12%;
-}
-
-.student-contributions-tab > span {
-  min-width: 24px;
-  min-height: 24px;
-  display: inline-grid;
-  place-items: center;
-  padding: 0 7px;
-  color: #0b5688;
-  border-radius: 999px;
-  background: #e2f1fa;
-  font-size: 0.62rem;
-  font-weight: 800;
-}
-
-/* Contenido animado de cada pestaña. */
-.student-contributions-view {
-  animation:
-    student-contributions-view-entry
-    260ms ease-out both;
-}
-
 /* FILTROS DEL HISTORIAL */
 .student-contributions-filters {
   display: flex;
@@ -266,6 +235,7 @@
   justify-content: center;
   flex-shrink: 0;
   gap: 7px;
+  margin-left: auto;
   padding: 0 15px;
   color: #0b5688;
   border: 1px solid #aac2d3;
@@ -669,23 +639,104 @@
   height: 18px;
 }
 
-/* FORMULARIO */
-.student-contributions-form-view {
-  padding: 18px;
+/* MODAL DEL FORMULARIO (BOTTOM SHEET EN MÓVIL) */
+.student-contributions-dialog__root {
+  position: fixed;
+  z-index: 1200;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.student-contributions-form-layout {
+.student-contributions-dialog__overlay {
+  position: absolute;
+  inset: 0;
+  background: rgb(4 22 36 / 68%);
+  backdrop-filter: blur(3px);
+  animation: student-contributions-overlay-in 180ms ease-out both;
+}
+
+.student-contributions-dialog {
+  width: min(calc(100vw - 32px), 720px);
+  max-height: calc(100dvh - 48px);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  z-index: 1201;
+  overflow: hidden;
+  padding: 24px;
+  border: 1px solid #cddde8;
+  border-radius: 13px;
+  background: #ffffff;
+  box-shadow:
+    0 24px 70px rgb(4 22 36 / 28%);
+  outline: none;
+  animation: student-contributions-dialog-in 200ms ease-out both;
+}
+
+.student-contributions-dialog__handle {
+  display: none;
+}
+
+.student-contributions-dialog__close {
+  width: 40px;
+  height: 40px;
   display: grid;
+  place-items: center;
+  position: absolute;
+  z-index: 1;
+  top: 14px;
+  right: 14px;
+  padding: 0;
+  color: #31536d;
+  border: 1px solid #d1dbe3;
+  border-radius: 8px;
+  background: #ffffff;
+  cursor: pointer;
+  transition:
+    color 160ms ease,
+    border-color 160ms ease,
+    background 160ms ease;
+}
+
+.student-contributions-dialog__close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.student-contributions-dialog__close:hover:not(:disabled) {
+  color: #002b4f;
+  border-color: #91b5cf;
+  background: #edf5fb;
+}
+
+.student-contributions-dialog__close:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.student-contributions-dialog__body {
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
+  overscroll-behavior: contain;
+}
+
+.student-contributions-dialog .student-contributions-form-heading {
+  padding-right: 48px;
+}
+
+.student-contributions-dialog
+  .student-contributions-form-aside {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid #e1e7ec;
   grid-template-columns:
-    minmax(0, 1.45fr)
-    minmax(270px, 0.75fr);
-  gap: 26px;
+    repeat(2, minmax(0, 1fr));
 }
 
-.student-contributions-form-column {
-  min-width: 0;
-}
-
+/* FORMULARIO */
 .student-contributions-form-heading {
   margin-bottom: 15px;
 }
@@ -732,14 +783,14 @@
 }
 
 .student-contributions-dropzone {
-  min-height: 164px;
+  min-height: 132px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-direction: column;
-  gap: 9px;
+  gap: 6px;
   position: relative;
-  padding: 24px 20px;
+  padding: 16px 16px;
   color: #526575;
   border: 1px dashed #1683cc;
   border-radius: 9px;
@@ -767,8 +818,8 @@
 }
 
 .student-contributions-dropzone > svg {
-  width: 36px;
-  height: 36px;
+  width: 30px;
+  height: 30px;
   color: #1683cc;
 }
 
@@ -1153,11 +1204,11 @@
 }
 
 /* ACCESIBILIDAD */
-.student-contributions-tab:focus-visible,
 .student-contributions-clear:focus-visible,
 .student-contribution-view-button:focus-visible,
 .student-contributions-dropzone:focus-within,
 .student-contributions-remove-file:focus-visible,
+.student-contributions-dialog__close:focus-visible,
 .student-contributions-button:focus-visible,
 .student-contributions-state
   button:focus-visible {
@@ -1180,10 +1231,32 @@
   }
 }
 
-@keyframes student-contributions-view-entry {
+@keyframes student-contributions-overlay-in {
   from {
     opacity: 0;
-    transform: translateY(5px);
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes student-contributions-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes student-contributions-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(100%);
   }
 
   to {
@@ -1229,10 +1302,6 @@
     border-top: 1px solid #d7e4ed;
     border-left: 0;
     text-align: left;
-  }
-
-  .student-contributions-form-layout {
-    grid-template-columns: 1fr;
   }
 
   .student-contributions-form-aside {
@@ -1289,7 +1358,14 @@
     padding: 24px 14px 30px;
   }
 
-  .student-contributions-heading > p {
+  .student-contributions-heading {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .student-contributions-heading
+    > .student-contributions-heading__copy > p {
     display: none;
   }
 
@@ -1297,8 +1373,19 @@
     font-size: 1.5rem;
   }
 
-  .student-contributions-heading > span {
+  .student-contributions-heading
+    > .student-contributions-heading__copy > span {
     font-size: 0.75rem;
+  }
+
+  /*
+   * En móvil la acción principal ocupa todo el ancho
+   * para quedar al alcance del pulgar.
+   */
+  .student-contributions-cta {
+    width: 100%;
+    min-height: 48px;
+    font-size: 0.82rem;
   }
 
   .student-contributions-debt {
@@ -1324,31 +1411,13 @@
     border-radius: 10px;
   }
 
-  .student-contributions-tabs {
-    overflow-x: auto;
-    padding: 0 8px;
-  }
-
-  .student-contributions-tabs--two {
-    grid-template-columns:
-      repeat(
-        2,
-        minmax(150px, 1fr)
-      );
-  }
-
-  .student-contributions-tab {
-    min-height: 54px;
-    padding: 8px 10px;
-    font-size: 0.69rem;
-  }
-
+  /* Filtros en dos columnas para ahorrar altura. */
   .student-contributions-filters {
     display: grid;
     grid-template-columns:
       repeat(2, minmax(0, 1fr));
-    gap: 12px;
-    padding: 14px;
+    gap: 10px;
+    padding: 12px 14px;
   }
 
   .student-contributions-filters
@@ -1358,7 +1427,12 @@
 
   .student-contributions-clear {
     grid-column: 1 / -1;
-    width: 100%;
+    width: fit-content;
+    min-height: 38px;
+    justify-self: start;
+    margin-left: 0;
+    padding: 0 12px;
+    font-size: 0.7rem;
   }
 
   /* iOS hace zoom al enfocar campos de menos de 16px: 1rem lo evita */
@@ -1442,14 +1516,6 @@
     height: 38px;
   }
 
-  .student-contributions-form-view {
-    padding: 16px 12px 12px;
-  }
-
-  .student-contributions-form-layout {
-    gap: 20px;
-  }
-
   .student-contributions-form-grid {
     grid-template-columns: 1fr;
     gap: 14px;
@@ -1464,17 +1530,73 @@
   }
 
   .student-contributions-dropzone {
-    min-height: 152px;
-    padding: 18px 14px;
+    min-height: 116px;
+    padding: 14px 12px;
+  }
+
+  /*
+   * En el bottom sheet las acciones quedan fijas al pie,
+   * visibles aunque el teclado esté abierto.
+   */
+  .student-contributions-dialog__root {
+    align-items: flex-end;
+  }
+
+  .student-contributions-dialog {
+    width: 100%;
+    max-height: 92dvh;
+    padding: 16px 16px
+      calc(14px + env(safe-area-inset-bottom));
+    border-radius: 18px 18px 0 0;
+    border-bottom: 0;
+    animation: student-contributions-sheet-in 240ms ease-out both;
+  }
+
+  .student-contributions-dialog__handle {
+    width: 42px;
+    height: 4px;
+    display: block;
+    flex-shrink: 0;
+    margin: 0 auto 12px;
+    border-radius: 999px;
+    background: #d3dee7;
+  }
+
+  .student-contributions-dialog__close {
+    top: 12px;
+    right: 12px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .student-contributions-dialog
+    .student-contributions-form-heading {
+    padding-right: 52px;
+  }
+
+  .student-contributions-dialog
+    .student-contributions-form-aside {
+    grid-template-columns: 1fr;
+  }
+
+  .student-contributions-dialog__body {
+    padding-right: 0;
   }
 
   .student-contributions-form-actions {
     align-items: stretch;
     flex-direction: column-reverse;
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    margin-top: 0;
+    padding: 12px 0 2px;
+    background: #ffffff;
   }
 
   .student-contributions-button {
     width: 100%;
+    min-height: 46px;
   }
 
   .student-contributions-submit-note {
@@ -1490,16 +1612,11 @@
 
 /* CELULARES PEQUEÑOS */
 @media (max-width: 430px) {
+  /* Se conservan las dos columnas; solo se ajusta el espacio. */
   .student-contributions-filters {
-    grid-template-columns: 1fr;
-  }
-
-  .student-contributions-tabs--two {
     grid-template-columns:
-      repeat(
-        2,
-        minmax(135px, 1fr)
-      );
+      repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
 
   .student-contributions-file-preview {
@@ -1527,16 +1644,18 @@
   .student-contributions-heading,
   .student-contributions-debt,
   .student-contributions-panel,
-  .student-contributions-view {
+  .student-contributions-dialog,
+  .student-contributions-dialog__overlay {
     animation: none;
   }
 
-  .student-contributions-tab,
+  .student-contributions-cta,
   .student-contributions-clear,
   .student-contribution-card,
   .student-contribution-view-button,
   .student-contributions-dropzone,
   .student-contributions-remove-file,
+  .student-contributions-dialog__close,
   .student-contributions-button,
   .student-contributions-field input,
   .student-contributions-field select,

@@ -7,12 +7,20 @@
 
 /* ENCABEZADO */
 .student-activities-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
   animation:
     student-activities-entry
     500ms ease-out both;
 }
 
-.student-activities-heading > p {
+.student-activities-heading__copy {
+  min-width: 0;
+}
+
+.student-activities-heading__copy > p {
   margin: 0 0 7px;
   color: #4b91c4;
   font-size: 0.7rem;
@@ -29,7 +37,7 @@
   letter-spacing: -0.045em;
 }
 
-.student-activities-heading > span {
+.student-activities-heading__copy > span {
   display: block;
   max-width: 760px;
   margin-top: 9px;
@@ -192,6 +200,37 @@
   box-shadow:
     0 0 0 3px
     rgb(75 145 196 / 16%);
+}
+
+/* Borra la búsqueda sin salir del campo. */
+.student-activities-search__clear {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  padding: 0;
+  color: #647383;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition:
+    color 160ms ease,
+    background 160ms ease;
+}
+
+.student-activities-search__clear:hover {
+  color: #002b4f;
+  background: #edf5fb;
+}
+
+.student-activities-search__clear svg {
+  width: 16px;
+  height: 16px;
 }
 
 /* Selector de periodo del historial. */
@@ -1380,11 +1419,20 @@
 
 /* DISPOSITIVOS MÓVILES */
 @media (max-width: 760px) {
+  /*
+   * pb-24: la navegación inferior fija nunca debe tapar
+   * el final de la lista ni el estado vacío.
+   */
   .student-activities-main {
-    padding: 24px 14px 30px;
+    padding: 16px 14px 96px;
   }
 
-  .student-activities-heading > p {
+  .student-activities-heading {
+    align-items: center;
+    gap: 10px;
+  }
+
+  .student-activities-heading__copy > p {
     display: none;
   }
 
@@ -1392,62 +1440,152 @@
     font-size: 1.5rem;
   }
 
-  .student-activities-heading > span {
-    font-size: 0.75rem;
-  }
-
-  .student-activities-panel {
-    margin-top: 20px;
-    border-radius: 10px;
-  }
-
-  .student-activities-tabs {
-    grid-template-columns:
-      repeat(2, minmax(0, 1fr));
-    padding: 0 8px;
-  }
-
-  .student-activities-tab {
-    min-height: 54px;
-    padding: 9px 10px;
-    font-size: 0.7rem;
+  /* Descripción compacta: una sola línea en la cabecera. */
+  .student-activities-heading__copy > span {
+    margin-top: 2px;
+    font-size: 0.72rem;
+    line-height: 1.35;
   }
 
   /*
-   * En pantallas angostas la etiqueta más larga
-   * ("Mis próximas actividades") ocupa dos líneas
-   * sin empujar el contador fuera de la pestaña.
+   * El botón de llave queda a la derecha del título,
+   * en la misma fila y como pill compacto.
    */
-  .student-activities-tab__label {
-    flex: 1 1 auto;
+  .student-activities-heading .student-activities-actions {
+    margin: 0;
+    flex-shrink: 0;
   }
 
-  .student-activities-search {
-    min-height: 70px;
-    align-items: stretch;
+  .student-activities-key-button {
+    min-height: 44px;
+    gap: 6px;
+    padding: 0 12px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+
+  .student-activities-panel {
+    margin-top: 14px;
+    border-radius: 10px;
+  }
+
+  /*
+   * Cuatro pestañas fijas, siempre visibles en una fila:
+   * sin scroll horizontal. Cada tab apila el badge sobre
+   * la etiqueta para que ninguna palabra se parta.
+   */
+  .student-activities-tabs {
+    display: grid;
+    grid-template-columns:
+      repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    overflow-x: visible;
+    padding: 8px 8px;
+  }
+
+  .student-activities-tab {
+    min-width: 0;
+    min-height: 48px;
     flex-direction: column;
-    gap: 10px;
-    padding: 13px;
+    gap: 2px;
+    padding: 6px 2px;
+    border: 1px solid #dbe2e8;
+    border-radius: 10px;
+    background: #ffffff;
+    font-size: 0.68rem;
+    line-height: 1.15;
+    white-space: nowrap;
   }
 
-  .student-activities-search__field,
-  .student-activities-clear,
+  .student-activities-tab::after {
+    display: none;
+  }
+
+  .student-activities-tab--active,
+  .student-activities-tab--active:hover {
+    border-color: #4b91c4;
+    background: #e6f2fb;
+  }
+
+  .student-activities-tab__label {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: 0 0 auto;
+    text-wrap: nowrap;
+  }
+
+  .student-activities-tab__count {
+    min-width: 18px;
+    padding: 1px 5px;
+    font-size: 0.62rem;
+    line-height: 1.2;
+  }
+
+  /* Buscador en una sola línea; el filtro va debajo si existe. */
+  .student-activities-search {
+    min-height: auto;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .student-activities-search__field {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+
+  /* 16px evita el zoom automático de iOS al enfocar. */
+  .student-activities-search input {
+    min-height: 44px;
+    padding-right: 40px;
+    font-size: 1rem;
+  }
+
   .student-activities-filter {
     width: 100%;
+    flex: 1 1 100%;
   }
 
   .student-activities-filter select {
     flex: 1;
+    min-height: 44px;
+    font-size: 1rem;
+  }
+
+  /*
+   * "Limpiar filtros" solo aparece con filtros activos
+   * y ocupa lo mínimo para no robar espacio a los resultados.
+   */
+  .student-activities-clear {
+    width: auto;
+    min-height: 36px;
+    margin-left: auto;
+    padding: 0 12px;
+    font-size: 0.7rem;
   }
 
   .student-activities-results {
-    padding: 16px 10px 10px;
+    padding: 12px 10px 14px;
   }
 
+  /*
+   * La pestaña activa ya nombra la sección; en móvil el
+   * sub-encabezado repetido solo empuja las tarjetas.
+   */
   .student-activities-results__heading {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 10px;
+    padding: 0 4px 10px;
+  }
+
+  .student-activities-results__heading > div {
+    display: none;
+  }
+
+  .student-activities-results__heading > span {
+    margin-left: auto;
   }
 
   .student-activity-card {
@@ -1507,8 +1645,19 @@
   }
 
   .student-activities-state {
-    min-height: 220px;
-    padding: 24px 18px;
+    min-height: 0;
+    padding: 22px 16px;
+    border-style: solid;
+    border-color: #e4e9ee;
+  }
+
+  .student-activities-state > svg {
+    width: 30px;
+    height: 30px;
+  }
+
+  .student-activities-state h3 {
+    margin-top: 10px;
   }
 
   /* El lector aprovecha mejor el espacio disponible en móvil. */
@@ -1676,6 +1825,15 @@
   .student-activity-card__state {
     font-size: 0.75rem;
   }
+
+  /*
+   * En teléfonos angostos el botón de llave pierde
+   * la palabra "Tengo" para no empujar el título.
+   */
+  .student-activities-key-button {
+    padding: 0 10px;
+    font-size: 0.68rem;
+  }
 }
 
 /* MOVIMIENTO REDUCIDO */
@@ -1692,6 +1850,7 @@
 
   .student-activities-tab,
   .student-activities-clear,
+  .student-activities-search__clear,
   .student-activity-card,
   .student-activity-capacity > span,
   .student-activity-card__view,

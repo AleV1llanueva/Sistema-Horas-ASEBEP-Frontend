@@ -22,7 +22,7 @@ import {
   it,
   vi,
 } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 
 import UsuarioContext from '../context/UsuarioContext.js'
@@ -242,5 +242,86 @@ describe('Contributions.jsx -> mensajes de error aptos para producción', () => 
     expect(
       screen.queryByText(/no devolvió una respuesta JSON/),
     ).toBeNull()
+  })
+})
+
+describe('Contributions.jsx -> historial y modal de envío', () => {
+  beforeEach(() => {
+    iniciarSesion()
+    vi.stubGlobal('fetch', vi.fn())
+    fetch.mockImplementation((url) => {
+      if (url.endsWith('/becario/aportaciones')) {
+        return Promise.resolve(
+          new Response('[]', {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          }),
+        )
+      }
+
+      return Promise.resolve(
+        new Response(JSON.stringify({ id: 1 }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      )
+    })
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+    window.sessionStorage.clear()
+  })
+
+  it('muestra el historial directamente sin pestañas', async () => {
+    montar()
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Historial de aportaciones',
+      }),
+    ).toBeTruthy()
+
+    expect(screen.queryByRole('tablist')).toBeNull()
+    expect(screen.queryByRole('tab')).toBeNull()
+  })
+
+  it('abre el formulario en un modal al pulsar "Enviar aportación"', async () => {
+    montar()
+
+    const cta = await screen.findByRole('button', {
+      name: /Enviar aportación/i,
+    })
+
+    fireEvent.click(cta)
+
+    const dialog = await screen.findByRole('dialog')
+
+    expect(dialog).toBeTruthy()
+    expect(
+      screen.getByLabelText('Número de referencia'),
+    ).toBeTruthy()
+  })
+
+  it('solo muestra "Limpiar filtros" cuando hay un filtro activo', async () => {
+    montar()
+
+    await screen.findByRole('heading', {
+      name: 'Historial de aportaciones',
+    })
+
+    expect(
+      screen.queryByRole('button', { name: /Limpiar filtros/i }),
+    ).toBeNull()
+
+    fireEvent.change(
+      screen.getByLabelText('Estado'),
+      { target: { value: 'pendiente' } },
+    )
+
+    expect(
+      screen.getByRole('button', { name: /Limpiar filtros/i }),
+    ).toBeTruthy()
   })
 })

@@ -93,24 +93,28 @@ const INFORMACION_VISTAS =
   Object.freeze({
     [VISTAS.disponibles]: {
       nombre: 'Actividades disponibles',
+      etiqueta: 'Disponibles',
       descripcion: 'Consulta las actividades publicadas por ASEBEP.',
       mensajeVacio: 'No hay actividades disponibles en este momento.',
     },
 
     [VISTAS.enCurso]: {
       nombre: 'En curso',
+      etiqueta: 'En curso',
       descripcion: 'Actividades que se están llevando a cabo en este momento.',
       mensajeVacio: 'No tienes actividades en curso actualmente.',
     },
 
     [VISTAS.proximas]: {
       nombre: 'Mis próximas actividades',
+      etiqueta: 'Próximas',
       descripcion: 'Revisa tus actividades inscritas futuras.',
       mensajeVacio: 'Todavía no estás inscrito en una actividad futura.',
     },
 
     [VISTAS.historial]: {
       nombre: 'Historial',
+      etiqueta: 'Historial',
       descripcion: 'Consulta las actividades pasadas y completadas.',
       mensajeVacio: 'Todavía no tienes actividades en el historial.',
     },
@@ -1662,6 +1666,17 @@ function Activities() {
     vistaActiva
     ]
 
+  /*
+   * El periodo del historial es el único filtro además
+   * de la búsqueda. Solo hay algo que limpiar cuando
+   * alguno de los dos se aparta de su valor inicial.
+   */
+  const hayFiltrosActivos =
+    busqueda.trim() !== '' ||
+    (vistaActiva === VISTAS.historial &&
+      periodoHistorial !==
+        PERIODO_HISTORIAL_PREDETERMINADO)
+
   const actividadesFiltradas =
     useMemo(() => {
       const actividadesVista =
@@ -1839,29 +1854,31 @@ function Activities() {
 
         <main className="student-activities-main">
           <header className="student-activities-heading">
-            <p>
-              Oportunidades de participación
-            </p>
+            <div className="student-activities-heading__copy">
+              <p>
+                Oportunidades de participación
+              </p>
 
-            <h1>Actividades</h1>
+              <h1>Actividades</h1>
 
-            <span>
-              Consulta las actividades
-              publicadas por ASEBEP y
-              encuentra oportunidades para
-              completar tus horas.
-            </span>
+              <span>
+                Consulta las actividades
+                publicadas por ASEBEP y
+                encuentra oportunidades para
+                completar tus horas.
+              </span>
+            </div>
+
+            <div className="student-activities-actions">
+              <JoinActivityDialog
+                onUnido={() =>
+                  setIntentoCarga(
+                    (valor) => valor + 1,
+                  )
+                }
+              />
+            </div>
           </header>
-
-          <div className="student-activities-actions">
-            <JoinActivityDialog
-              onUnido={() =>
-                setIntentoCarga(
-                  (valor) => valor + 1,
-                )
-              }
-            />
-          </div>
 
           <section className="student-activities-panel">
             <div
@@ -1903,7 +1920,8 @@ function Activities() {
                     }
                   >
                     <span className="student-activities-tab__label">
-                      {informacion.nombre}
+                      {informacion.etiqueta ??
+                        informacion.nombre}
                     </span>
 
                     <span className="student-activities-tab__count">
@@ -1942,6 +1960,19 @@ function Activities() {
                     )
                   }
                 />
+
+                {busqueda && (
+                  <button
+                    className="student-activities-search__clear"
+                    type="button"
+                    aria-label="Borrar búsqueda"
+                    onClick={() =>
+                      setBusqueda('')
+                    }
+                  >
+                    <X aria-hidden="true" />
+                  </button>
+                )}
               </div>
 
               {vistaActiva ===
@@ -1978,22 +2009,23 @@ function Activities() {
                 </div>
               )}
 
-              <button
-                className="student-activities-clear"
-                type="button"
-                onClick={
-                  limpiarFiltrosActividades
-                }
-                disabled={!busqueda}
-              >
-                <RotateCcw
-                  aria-hidden="true"
-                />
+              {hayFiltrosActivos && (
+                <button
+                  className="student-activities-clear"
+                  type="button"
+                  onClick={
+                    limpiarFiltrosActividades
+                  }
+                >
+                  <RotateCcw
+                    aria-hidden="true"
+                  />
 
-                <span>
-                  Limpiar filtros
-                </span>
-              </button>
+                  <span>
+                    Limpiar filtros
+                  </span>
+                </button>
+              )}
             </div>
 
             <div

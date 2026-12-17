@@ -30,7 +30,7 @@
 .student-activities-actions {
   display: flex;
   justify-content: flex-end;
-  margin: -6px 0 14px;
+  flex-shrink: 0;
 }
 
 .join-activity-dialog__overlay {

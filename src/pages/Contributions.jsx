@@ -8,6 +8,7 @@ import {
   FileText,
   GraduationCap,
   Info,
+  Plus,
   RotateCcw,
   Send,
   UploadCloud,
@@ -21,6 +22,10 @@ import {
   useRef,
   useState,
 } from 'react'
+
+import {
+  createPortal,
+} from 'react-dom'
 
 import {
   useNavigate,
@@ -68,17 +73,10 @@ import '../styles/Contributions.css'
  * ======================================================= */
 
 /*
- * El módulo ahora dispone solamente de dos vistas:
- *
- * - Historial de aportaciones.
- * - Formulario para enviar una aportación.
+ * El historial es el contenido principal de la página.
+ * El formulario para enviar una aportación se abre en un
+ * modal (bottom sheet en móvil) desde la acción principal.
  */
-const VISTAS =
-  Object.freeze({
-    HISTORIAL: 'historial',
-    ENVIAR: 'enviar',
-  })
-
 const FILTRO_TODOS =
   'todos'
 
@@ -166,23 +164,19 @@ function crearErroresIniciales() {
 }
 
 /*
- * Acepta temporalmente los parámetros antiguos de la URL.
+ * Acepta los parámetros antiguos de la URL.
  *
  * Si otra vista todavía dirige a:
- * ?vista=un_mes o ?vista=varios_meses
+ * ?vista=enviar, ?vista=un_mes o ?vista=varios_meses
  *
- * ambos valores abrirán el único formulario nuevo.
+ * el formulario se abrirá automáticamente.
  */
-function normalizarVista(valor) {
-  if (
-    valor === VISTAS.ENVIAR ||
+function solicitaAbrirFormulario(valor) {
+  return (
+    valor === 'enviar' ||
     valor === 'un_mes' ||
     valor === 'varios_meses'
-  ) {
-    return VISTAS.ENVIAR
-  }
-
-  return VISTAS.HISTORIAL
+  )
 }
 
 /*
@@ -536,14 +530,14 @@ function SelectorComprobante({
     <div className="student-contributions-upload-field">
       <label htmlFor={idCampo}>
         {esImagen
-          ? 'Comprobante en imagen (opcional)'
+          ? 'Comprobante en imagen (JPG, PNG o WEBP, opcional)'
           : 'Comprobante PDF (opcional)'}
       </label>
 
       {!archivo && (
         <label
           className={clasesZonaCarga}
-          htmlFor="comprobante-aportacion"
+          htmlFor={idCampo}
           onDragEnter={manejarArrastre}
           onDragOver={manejarArrastre}
           onDragLeave={
@@ -558,14 +552,15 @@ function SelectorComprobante({
           />
 
           <strong>
-            Arrastra el comprobante
-            aquí o selecciónalo
+            {esImagen
+              ? 'Arrastra la imagen aquí o selecciónala'
+              : 'Arrastra el PDF aquí o selecciónalo'}
           </strong>
 
           <span>
             {esImagen
-              ? 'La imagen debe estar en formato JPG, PNG o WEBP.'
-              : 'El archivo debe estar en formato PDF.'}
+              ? 'Formatos aceptados: JPG, PNG o WEBP.'
+              : 'Formato aceptado: PDF.'}
           </span>
 
           <span className="student-contributions-select-file">
@@ -607,7 +602,7 @@ function SelectorComprobante({
         >
           {esImagen
             ? 'Solo se aceptan imágenes JPG, PNG o WEBP.'
-            : 'Solo se aceptan comprobantes con extensión PDF.'}
+            : 'Solo se aceptan comprobantes en formato PDF.'}
         </p>
       )}
 
@@ -843,6 +838,385 @@ function TarjetaAportacion({
 }
 
 /* =========================================================
+ * FORMULARIO DE APORTACIÓN (MODAL)
+ * ======================================================= */
+
+function FormularioAportacion({
+  formulario,
+  erroresFormulario,
+  errorGeneral,
+  enviando,
+  onCambioCampo,
+  onSeleccionarArchivo,
+  onSeleccionarImagen,
+  onErrorArchivo,
+  onErrorImagen,
+  onQuitarArchivo,
+  onQuitarImagen,
+  onCancelar,
+  onEnviar,
+}) {
+  return (
+    <>
+      <header className="student-contributions-form-heading">
+        <h2 id="titulo-dialog-aportacion">
+          Enviar aportación
+        </h2>
+
+        <p id="descripcion-dialog-aportacion">
+          Completa los datos y adjunta el
+          comprobante en formato PDF o imagen.
+        </p>
+      </header>
+
+      <form
+        className="student-contributions-form"
+        noValidate
+        onSubmit={onEnviar}
+      >
+        <div className="student-contributions-form-grid">
+          <div
+            className={
+              erroresFormulario
+                .numeroReferencia
+                ? 'student-contributions-field student-contributions-field--full student-contributions-field--invalid'
+                : 'student-contributions-field student-contributions-field--full'
+            }
+          >
+            <label htmlFor="numero-referencia-aportacion">
+              Número de referencia
+            </label>
+
+            <input
+              id="numero-referencia-aportacion"
+              name="numeroReferencia"
+              type="text"
+              value={
+                formulario
+                  .numeroReferencia
+              }
+              disabled={enviando}
+              autoComplete="off"
+              aria-invalid={
+                Boolean(
+                  erroresFormulario
+                    .numeroReferencia,
+                )
+              }
+              aria-describedby={
+                erroresFormulario
+                  .numeroReferencia
+                  ? 'error-numero-referencia-aportacion'
+                  : 'ayuda-numero-referencia-aportacion'
+              }
+              placeholder="Ejemplo: AP-2026-0004"
+              onChange={onCambioCampo}
+            />
+
+            {erroresFormulario
+              .numeroReferencia ? (
+              <p
+                id="error-numero-referencia-aportacion"
+                className="student-contributions-field__error"
+                role="alert"
+              >
+                <CircleAlert
+                  aria-hidden="true"
+                />
+
+                <span>
+                  {
+                    erroresFormulario
+                      .numeroReferencia
+                  }
+                </span>
+              </p>
+            ) : (
+              <p
+                id="ayuda-numero-referencia-aportacion"
+                className="student-contributions-field__help"
+              >
+                Debe coincidir con
+                la referencia visible
+                en el comprobante.
+              </p>
+            )}
+          </div>
+
+          <div
+            className={
+              erroresFormulario
+                .descripcion
+                ? 'student-contributions-field student-contributions-field--full student-contributions-field--invalid'
+                : 'student-contributions-field student-contributions-field--full'
+            }
+          >
+            <label htmlFor="descripcion-aportacion">
+              Descripción
+            </label>
+
+            <textarea
+              id="descripcion-aportacion"
+              className="student-contributions-textarea"
+              name="descripcion"
+              rows="4"
+              value={
+                formulario
+                  .descripcion
+              }
+              disabled={enviando}
+              aria-invalid={
+                Boolean(
+                  erroresFormulario
+                    .descripcion,
+                )
+              }
+              aria-describedby={
+                erroresFormulario
+                  .descripcion
+                  ? 'error-descripcion-aportacion'
+                  : 'ayuda-descripcion-aportacion'
+              }
+              placeholder="Describe brevemente a qué corresponde el comprobante."
+              onChange={onCambioCampo}
+            />
+
+            {erroresFormulario
+              .descripcion ? (
+              <p
+                id="error-descripcion-aportacion"
+                className="student-contributions-field__error"
+                role="alert"
+              >
+                <CircleAlert
+                  aria-hidden="true"
+                />
+
+                <span>
+                  {
+                    erroresFormulario
+                      .descripcion
+                  }
+                </span>
+              </p>
+            ) : (
+              <p
+                id="ayuda-descripcion-aportacion"
+                className="student-contributions-field__help"
+              >
+                No es necesario indicar
+                la cantidad de meses pagados;
+                el administrador lo
+                establecerá conforme al monto que aparezca
+                en el comprobante.
+              </p>
+            )}
+          </div>
+
+          <div className="student-contributions-field--full">
+            <SelectorComprobante
+              tipo="pdf"
+              archivo={formulario.archivo}
+              error={
+                erroresFormulario.archivo
+              }
+              deshabilitado={enviando}
+              onSeleccionar={
+                onSeleccionarArchivo
+              }
+              onQuitar={onQuitarArchivo}
+              onError={onErrorArchivo}
+            />
+          </div>
+
+          <div className="student-contributions-field--full">
+            <SelectorComprobante
+              tipo="imagen"
+              archivo={
+                formulario.archivoImagen
+              }
+              error={
+                erroresFormulario.archivoImagen
+              }
+              deshabilitado={enviando}
+              onSeleccionar={
+                onSeleccionarImagen
+              }
+              onQuitar={onQuitarImagen}
+              onError={onErrorImagen}
+            />
+          </div>
+        </div>
+
+        {errorGeneral && (
+          <div
+            className="student-contributions-form-error"
+            role="alert"
+          >
+            <CircleAlert aria-hidden="true" />
+
+            <span>{errorGeneral}</span>
+          </div>
+        )}
+
+        <div className="student-contributions-form-actions">
+          <button
+            className="student-contributions-button student-contributions-button--secondary"
+            type="button"
+            disabled={enviando}
+            onClick={onCancelar}
+          >
+            Cancelar
+          </button>
+
+          <button
+            className="student-contributions-button student-contributions-button--primary"
+            type="submit"
+            disabled={enviando}
+          >
+            {enviando ? (
+              <Clock3 aria-hidden="true" />
+            ) : (
+              <Send aria-hidden="true" />
+            )}
+
+            {enviando
+              ? 'Enviando...'
+              : 'Enviar aportación'}
+          </button>
+        </div>
+
+        <p className="student-contributions-submit-note">
+          La aportación quedará
+          pendiente hasta que un
+          administrador la revise.
+        </p>
+      </form>
+    </>
+  )
+}
+
+/* =========================================================
+ * MODAL DE APORTACIÓN
+ * ======================================================= */
+
+/*
+ * Modal accesible basado en portal nativo. En móvil se presenta
+ * como bottom sheet (ver Contributions.css) y en escritorio como
+ * diálogo centrado.
+ */
+function ModalAportacion({
+  abierto,
+  enviando,
+  onCerrar,
+  children,
+}) {
+  const contenidoRef =
+    useRef(null)
+
+  const [nodoMontaje, setNodoMontaje] =
+    useState(null)
+
+  useEffect(() => {
+    setNodoMontaje(
+      typeof document !== 'undefined'
+        ? document.body
+        : null,
+    )
+  }, [])
+
+  /*
+   * Cierra con Escape (salvo mientras se envía), enfoca el
+   * modal al abrir y bloquea el scroll del documento.
+   */
+  useEffect(() => {
+    if (!abierto) {
+      return undefined
+    }
+
+    function manejarTecla(evento) {
+      if (
+        evento.key === 'Escape' &&
+        !enviando
+      ) {
+        onCerrar()
+      }
+    }
+
+    document.addEventListener(
+      'keydown',
+      manejarTecla,
+    )
+
+    const scrollPrevio =
+      document.body.style.overflow
+
+    document.body.style.overflow =
+      'hidden'
+
+    const elementoFoco =
+      contenidoRef.current
+
+    elementoFoco?.focus()
+
+    return () => {
+      document.removeEventListener(
+        'keydown',
+        manejarTecla,
+      )
+
+      document.body.style.overflow =
+        scrollPrevio
+    }
+  }, [abierto, enviando, onCerrar])
+
+  if (!abierto || !nodoMontaje) {
+    return null
+  }
+
+  return createPortal(
+    <div className="student-contributions-dialog__root">
+      <div
+        className="student-contributions-dialog__overlay"
+        aria-hidden="true"
+        onClick={enviando ? undefined : onCerrar}
+      />
+
+      <div
+        ref={contenidoRef}
+        className="student-contributions-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="titulo-dialog-aportacion"
+        aria-describedby="descripcion-dialog-aportacion"
+        tabIndex={-1}
+      >
+        <div
+          className="student-contributions-dialog__handle"
+          aria-hidden="true"
+        />
+
+        <button
+          className="student-contributions-dialog__close"
+          type="button"
+          disabled={enviando}
+          aria-label="Cerrar formulario"
+          title="Cerrar"
+          onClick={onCerrar}
+        >
+          <X aria-hidden="true" />
+        </button>
+
+        <div className="student-contributions-dialog__body">
+          {children}
+        </div>
+      </div>
+    </div>,
+    nodoMontaje,
+  )
+}
+
+/* =========================================================
  * COMPONENTE PRINCIPAL
  * ======================================================= */
 
@@ -866,11 +1240,11 @@ function Contributions() {
     )
 
   const [
-    vistaActiva,
-    setVistaActiva,
+    formularioAbierto,
+    setFormularioAbierto,
   ] = useState(
     () =>
-      normalizarVista(
+      solicitaAbrirFormulario(
         vistaSolicitada,
       ),
   )
@@ -992,14 +1366,18 @@ function Contributions() {
   ])
 
   /*
-   * Mantiene sincronizada la pestaña con la URL.
+   * Sincroniza el modal con enlaces externos que incluyen
+   * ?vista=enviar (por ejemplo, "Enviar nueva aportación"
+   * desde el detalle de una aportación rechazada).
    */
   useEffect(() => {
-    setVistaActiva(
-      normalizarVista(
+    if (
+      solicitaAbrirFormulario(
         vistaSolicitada,
-      ),
-    )
+      )
+    ) {
+      setFormularioAbierto(true)
+    }
   }, [vistaSolicitada])
 
   /*
@@ -1054,35 +1432,20 @@ function Contributions() {
   }, [])
 
   /*
-   * Cambia la vista y actualiza el parámetro
-   * correspondiente de la URL.
+   * Limpia el parámetro `vista` de la URL para que al cerrar
+   * el modal la página regrese al historial.
    */
-  function cambiarVista(
-    nuevaVista,
-  ) {
-    const vista =
-      normalizarVista(
-        nuevaVista,
-      )
+  function limpiarVistaUrl() {
+    if (!parametrosBusqueda.has('vista')) {
+      return
+    }
 
     const nuevosParametros =
       new URLSearchParams(
         parametrosBusqueda,
       )
 
-    if (
-      vista ===
-      VISTAS.HISTORIAL
-    ) {
-      nuevosParametros.delete(
-        'vista',
-      )
-    } else {
-      nuevosParametros.set(
-        'vista',
-        VISTAS.ENVIAR,
-      )
-    }
+    nuevosParametros.delete('vista')
 
     setParametrosBusqueda(
       nuevosParametros,
@@ -1090,8 +1453,16 @@ function Contributions() {
         replace: true,
       },
     )
+  }
 
-    setVistaActiva(vista)
+  function abrirFormulario() {
+    setFormularioAbierto(true)
+  }
+
+  function cerrarFormulario() {
+    setFormularioAbierto(false)
+
+    limpiarVistaUrl()
   }
 
   function reintentarCarga() {
@@ -1317,7 +1688,7 @@ function Contributions() {
   }
 
   /*
-   * Limpia el formulario y regresa al historial.
+   * Limpia el formulario y cierra el modal.
    */
   function cancelarFormulario() {
     if (enviando) {
@@ -1334,9 +1705,7 @@ function Contributions() {
 
     setErrorGeneral('')
 
-    cambiarVista(
-      VISTAS.HISTORIAL,
-    )
+    cerrarFormulario()
   }
 
   /*
@@ -1478,9 +1847,7 @@ function Contributions() {
         crearErroresIniciales(),
       )
 
-      cambiarVista(
-        VISTAS.HISTORIAL,
-      )
+      cerrarFormulario()
 
       notificarExito({
         titulo:
@@ -1546,18 +1913,31 @@ function Contributions() {
         <main className="student-contributions-main">
           {/* Presentación principal del módulo. */}
           <header className="student-contributions-heading">
-            <p>
-              Gestión de aportaciones
-            </p>
+            <div className="student-contributions-heading__copy">
+              <p>
+                Gestión de aportaciones
+              </p>
 
-            <h1>Aportaciones</h1>
+              <h1>Aportaciones</h1>
 
-            <span>
-              Envía tu comprobante en
-              formato PDF o imagen y consulta el
-              estado de revisión de cada
-              aportación.
-            </span>
+              <span>
+                Envía tu comprobante en
+                formato PDF o imagen y consulta el
+                estado de revisión de cada
+                aportación.
+              </span>
+            </div>
+
+            {/* Acción principal: abre el formulario en un modal. */}
+            <button
+              className="student-contributions-cta"
+              type="button"
+              onClick={abrirFormulario}
+            >
+              <Plus aria-hidden="true" />
+
+              Enviar aportación
+            </button>
           </header>
 
           {/* Resumen informativo del saldo pendiente. */}
@@ -1634,197 +2014,121 @@ function Contributions() {
           </section>
 
           <section className="student-contributions-panel">
-            {/* Navegación interna con solo dos opciones. */}
-            <div
-              className="student-contributions-tabs student-contributions-tabs--two"
-              role="tablist"
-              aria-label="Vistas de aportaciones"
-            >
-              <button
-                id="tab-aportaciones-historial"
-                className={
-                  vistaActiva ===
-                  VISTAS.HISTORIAL
-                    ? 'student-contributions-tab student-contributions-tab--active'
-                    : 'student-contributions-tab'
-                }
-                type="button"
-                role="tab"
-                aria-selected={
-                  vistaActiva ===
-                  VISTAS.HISTORIAL
-                }
-                aria-controls="panel-aportaciones"
-                onClick={() =>
-                  cambiarVista(
-                    VISTAS.HISTORIAL,
-                  )
-                }
-              >
-                Historial de aportaciones
+            {/* Filtros del historial. */}
+            <div className="student-contributions-filters">
+              <div className="student-contributions-field">
+                <label htmlFor="filtro-anio-aportaciones">
+                  Año
+                </label>
 
-                <span>
-                  {aportaciones.length}
-                </span>
-              </button>
+                <div className="student-contributions-select">
+                  <select
+                    id="filtro-anio-aportaciones"
+                    value={filtroAnio}
+                    onChange={(evento) =>
+                      setFiltroAnio(
+                        evento
+                          .target
+                          .value,
+                      )
+                    }
+                  >
+                    <option value={FILTRO_TODOS}>
+                      Todos
+                    </option>
 
-              <button
-                id="tab-aportaciones-enviar"
-                className={
-                  vistaActiva ===
-                  VISTAS.ENVIAR
-                    ? 'student-contributions-tab student-contributions-tab--active'
-                    : 'student-contributions-tab'
-                }
-                type="button"
-                role="tab"
-                aria-selected={
-                  vistaActiva ===
-                  VISTAS.ENVIAR
-                }
-                aria-controls="panel-aportaciones"
-                onClick={() =>
-                  cambiarVista(
-                    VISTAS.ENVIAR,
-                  )
-                }
-              >
-                Enviar aportación
-              </button>
-            </div>
-
-            <div
-              key={vistaActiva}
-              id="panel-aportaciones"
-              className="student-contributions-view"
-              role="tabpanel"
-              aria-labelledby={
-                vistaActiva ===
-                VISTAS.HISTORIAL
-                  ? 'tab-aportaciones-historial'
-                  : 'tab-aportaciones-enviar'
-              }
-            >
-              {vistaActiva ===
-                VISTAS.HISTORIAL && (
-                <>
-                  {/* Filtros del historial. */}
-                  <div className="student-contributions-filters">
-                    <div className="student-contributions-field">
-                      <label htmlFor="filtro-anio-aportaciones">
-                        Año
-                      </label>
-
-                      <div className="student-contributions-select">
-                        <select
-                          id="filtro-anio-aportaciones"
-                          value={filtroAnio}
-                          onChange={(evento) =>
-                            setFiltroAnio(
-                              evento
-                                .target
-                                .value,
-                            )
-                          }
+                    {aniosDisponibles.map(
+                      (anio) => (
+                        <option
+                          key={anio}
+                          value={anio}
                         >
-                          <option value={FILTRO_TODOS}>
-                            Todos
-                          </option>
+                          {anio}
+                        </option>
+                      ),
+                    )}
+                  </select>
 
-                          {aniosDisponibles.map(
-                            (anio) => (
-                              <option
-                                key={anio}
-                                value={anio}
-                              >
-                                {anio}
-                              </option>
-                            ),
-                          )}
-                        </select>
+                  <ChevronDown
+                    aria-hidden="true"
+                  />
+                </div>
+              </div>
 
-                        <ChevronDown
-                          aria-hidden="true"
-                        />
-                      </div>
-                    </div>
+              <div className="student-contributions-field">
+                <label htmlFor="filtro-estado-aportaciones">
+                  Estado
+                </label>
 
-                    <div className="student-contributions-field">
-                      <label htmlFor="filtro-estado-aportaciones">
-                        Estado
-                      </label>
+                <div className="student-contributions-select">
+                  <select
+                    id="filtro-estado-aportaciones"
+                    value={
+                      filtroEstado
+                    }
+                    onChange={(evento) =>
+                      setFiltroEstado(
+                        evento
+                          .target
+                          .value,
+                      )
+                    }
+                  >
+                    <option value={FILTRO_TODOS}>
+                      Todos
+                    </option>
 
-                      <div className="student-contributions-select">
-                        <select
-                          id="filtro-estado-aportaciones"
-                          value={
-                            filtroEstado
-                          }
-                          onChange={(evento) =>
-                            setFiltroEstado(
-                              evento
-                                .target
-                                .value,
-                            )
-                          }
-                        >
-                          <option value={FILTRO_TODOS}>
-                            Todos
-                          </option>
-
-                          <option
-                            value={
-                              ESTADOS_APORTACION
-                                .PENDIENTE
-                            }
-                          >
-                            Pendientes
-                          </option>
-
-                          <option
-                            value={
-                              ESTADOS_APORTACION
-                                .APROBADO
-                            }
-                          >
-                            Aprobadas
-                          </option>
-
-                          <option
-                            value={
-                              ESTADOS_APORTACION
-                                .RECHAZADO
-                            }
-                          >
-                            Rechazadas
-                          </option>
-                        </select>
-
-                        <ChevronDown
-                          aria-hidden="true"
-                        />
-                      </div>
-                    </div>
-
-                    <button
-                      className="student-contributions-clear"
-                      type="button"
-                      disabled={
-                        !hayFiltrosActivos
-                      }
-                      onClick={
-                        limpiarFiltros
+                    <option
+                      value={
+                        ESTADOS_APORTACION
+                          .PENDIENTE
                       }
                     >
-                      <RotateCcw
-                        aria-hidden="true"
-                      />
+                      Pendientes
+                    </option>
 
-                      Limpiar filtros
-                    </button>
-                  </div>
+                    <option
+                      value={
+                        ESTADOS_APORTACION
+                          .APROBADO
+                      }
+                    >
+                      Aprobadas
+                    </option>
 
-                  <section className="student-contributions-history">
+                    <option
+                      value={
+                        ESTADOS_APORTACION
+                          .RECHAZADO
+                      }
+                    >
+                      Rechazadas
+                    </option>
+                  </select>
+
+                  <ChevronDown
+                    aria-hidden="true"
+                  />
+                </div>
+              </div>
+
+              {/* Solo aparece cuando hay al menos un filtro activo. */}
+              {hayFiltrosActivos && (
+                <button
+                  className="student-contributions-clear"
+                  type="button"
+                  onClick={limpiarFiltros}
+                >
+                  <RotateCcw
+                    aria-hidden="true"
+                  />
+
+                  Limpiar filtros
+                </button>
+              )}
+            </div>
+
+            <section className="student-contributions-history">
                     <header className="student-contributions-history__heading">
                       <div>
                         <h2>
@@ -1956,290 +2260,32 @@ function Contributions() {
                         </div>
                       )}
                   </section>
-                </>
-              )}
-
-              {vistaActiva ===
-                VISTAS.ENVIAR && (
-                <section className="student-contributions-form-view">
-                  <div className="student-contributions-form-layout">
-                    <div className="student-contributions-form-column">
-                      <header className="student-contributions-form-heading">
-                        <h2>
-                          Enviar aportación
-                        </h2>
-
-                        <p>
-                          Completa los datos
-                          definidos y adjunta el comprobante
-                          en formato PDF o imagen.
-                        </p>
-                      </header>
-
-                      <form
-                        className="student-contributions-form"
-                        noValidate
-                        onSubmit={
-                          enviarAportacion
-                        }
-                      >
-                        <div className="student-contributions-form-grid">
-                          <div
-                            className={
-                              erroresFormulario
-                                .numeroReferencia
-                                ? 'student-contributions-field student-contributions-field--full student-contributions-field--invalid'
-                                : 'student-contributions-field student-contributions-field--full'
-                            }
-                          >
-                            <label htmlFor="numero-referencia-aportacion">
-                              Número de referencia
-                            </label>
-
-                            <input
-                              id="numero-referencia-aportacion"
-                              name="numeroReferencia"
-                              type="text"
-                              value={
-                                formulario
-                                  .numeroReferencia
-                              }
-                              disabled={enviando}
-                              autoComplete="off"
-                              aria-invalid={
-                                Boolean(
-                                  erroresFormulario
-                                    .numeroReferencia,
-                                )
-                              }
-                              aria-describedby={
-                                erroresFormulario
-                                  .numeroReferencia
-                                  ? 'error-numero-referencia-aportacion'
-                                  : 'ayuda-numero-referencia-aportacion'
-                              }
-                              placeholder="Ejemplo: AP-2026-0004"
-                              onChange={
-                                manejarCambioCampo
-                              }
-                            />
-
-                            {erroresFormulario
-                              .numeroReferencia ? (
-                              <p
-                                id="error-numero-referencia-aportacion"
-                                className="student-contributions-field__error"
-                                role="alert"
-                              >
-                                <CircleAlert
-                                  aria-hidden="true"
-                                />
-
-                                <span>
-                                  {
-                                    erroresFormulario
-                                      .numeroReferencia
-                                  }
-                                </span>
-                              </p>
-                            ) : (
-                              <p
-                                id="ayuda-numero-referencia-aportacion"
-                                className="student-contributions-field__help"
-                              >
-                                Debe coincidir con
-                                la referencia visible
-                                en el comprobante.
-                              </p>
-                            )}
-                          </div>
-
-                          <div
-                            className={
-                              erroresFormulario
-                                .descripcion
-                                ? 'student-contributions-field student-contributions-field--full student-contributions-field--invalid'
-                                : 'student-contributions-field student-contributions-field--full'
-                            }
-                          >
-                            <label htmlFor="descripcion-aportacion">
-                              Descripción
-                            </label>
-
-                            <textarea
-                              id="descripcion-aportacion"
-                              className="student-contributions-textarea"
-                              name="descripcion"
-                              rows="5"
-                              value={
-                                formulario
-                                  .descripcion
-                              }
-                              disabled={enviando}
-                              aria-invalid={
-                                Boolean(
-                                  erroresFormulario
-                                    .descripcion,
-                                )
-                              }
-                              aria-describedby={
-                                erroresFormulario
-                                  .descripcion
-                                  ? 'error-descripcion-aportacion'
-                                  : 'ayuda-descripcion-aportacion'
-                              }
-                              placeholder="Describe brevemente a qué corresponde el comprobante."
-                              onChange={
-                                manejarCambioCampo
-                              }
-                            />
-
-                            {erroresFormulario
-                              .descripcion ? (
-                              <p
-                                id="error-descripcion-aportacion"
-                                className="student-contributions-field__error"
-                                role="alert"
-                              >
-                                <CircleAlert
-                                  aria-hidden="true"
-                                />
-
-                                <span>
-                                  {
-                                    erroresFormulario
-                                      .descripcion
-                                  }
-                                </span>
-                              </p>
-                            ) : (
-                              <p
-                                id="ayuda-descripcion-aportacion"
-                                className="student-contributions-field__help"
-                              >
-                                No es necesario indicar
-                                la cantidad de meses pagados;
-                                el administrador lo
-                                establecera conforme al monto que aparezca
-                                en el comprobante.
-                              </p>
-                            )}
-                          </div>
-
-                          <div className="student-contributions-field--full">
-                            <SelectorComprobante
-                              tipo="pdf"
-                              archivo={
-                                formulario.archivo
-                              }
-                              error={
-                                erroresFormulario
-                                  .archivo
-                              }
-                              deshabilitado={
-                                enviando
-                              }
-                              onSeleccionar={
-                                seleccionarArchivo
-                              }
-                              onQuitar={
-                                quitarArchivo
-                              }
-                              onError={
-                                establecerErrorArchivo
-                              }
-                            />
-                          </div>
-
-                          <div className="student-contributions-field--full">
-                            <SelectorComprobante
-                              tipo="imagen"
-                              archivo={
-                                formulario
-                                  .archivoImagen
-                              }
-                              error={
-                                erroresFormulario
-                                  .archivoImagen
-                              }
-                              deshabilitado={
-                                enviando
-                              }
-                              onSeleccionar={
-                                seleccionarImagen
-                              }
-                              onQuitar={
-                                quitarImagen
-                              }
-                              onError={
-                                establecerErrorImagen
-                              }
-                            />
-                          </div>
-                        </div>
-
-                        {errorGeneral && (
-                          <div
-                            className="student-contributions-form-error"
-                            role="alert"
-                          >
-                            <CircleAlert
-                              aria-hidden="true"
-                            />
-
-                            <span>
-                              {errorGeneral}
-                            </span>
-                          </div>
-                        )}
-
-                        <div className="student-contributions-form-actions">
-                          <button
-                            className="student-contributions-button student-contributions-button--secondary"
-                            type="button"
-                            disabled={enviando}
-                            onClick={
-                              cancelarFormulario
-                            }
-                          >
-                            Cancelar
-                          </button>
-
-                          <button
-                            className="student-contributions-button student-contributions-button--primary"
-                            type="submit"
-                            disabled={enviando}
-                          >
-                            {enviando ? (
-                              <Clock3
-                                aria-hidden="true"
-                              />
-                            ) : (
-                              <Send
-                                aria-hidden="true"
-                              />
-                            )}
-
-                            {enviando
-                              ? 'Enviando...'
-                              : 'Enviar aportación'}
-                          </button>
-                        </div>
-
-                        <p className="student-contributions-submit-note">
-                          La aportación quedará
-                          pendiente hasta que un
-                          administrador la revise.
-                        </p>
-                      </form>
-                    </div>
-
-                    <InformacionAntesDeEnviar />
-                  </div>
-                </section>
-              )}
-            </div>
           </section>
+
+          {/* Modal con el formulario para enviar una aportación. */}
+          <ModalAportacion
+            abierto={formularioAbierto}
+            enviando={enviando}
+            onCerrar={cerrarFormulario}
+          >
+            <FormularioAportacion
+              formulario={formulario}
+              erroresFormulario={erroresFormulario}
+              errorGeneral={errorGeneral}
+              enviando={enviando}
+              onCambioCampo={manejarCambioCampo}
+              onSeleccionarArchivo={seleccionarArchivo}
+              onSeleccionarImagen={seleccionarImagen}
+              onErrorArchivo={establecerErrorArchivo}
+              onErrorImagen={establecerErrorImagen}
+              onQuitarArchivo={quitarArchivo}
+              onQuitarImagen={quitarImagen}
+              onCancelar={cancelarFormulario}
+              onEnviar={enviarAportacion}
+            />
+
+            <InformacionAntesDeEnviar />
+          </ModalAportacion>
         </main>
 
         <MobileNavigation />
