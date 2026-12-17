@@ -308,6 +308,11 @@ function normalizarAportacion(
       prepararTexto(
         aportacion.primero_pendiente,
       ) || null,
+
+    nombre_estudiante:
+      prepararTexto(
+        aportacion.nombre_estudiante,
+      ) || null,
   }
 }
 
@@ -906,6 +911,147 @@ function calcularMesesSimulados(aportacion, todas) {
 }
 
 /*
+ * Prepara cantidades enteras para la paginación.
+ */
+function prepararCantidadTotal(valor) {
+  const numero = Number(valor)
+
+  return Number.isFinite(numero) && numero >= 0
+    ? Math.trunc(numero)
+    : 0
+}
+
+function prepararPagina(valor) {
+  const numero = Math.trunc(Number(valor))
+
+  return Number.isFinite(numero) && numero > 0
+    ? numero
+    : 1
+}
+
+function prepararLimite(valor) {
+  const numero = Math.trunc(Number(valor))
+
+  return Number.isFinite(numero) && numero > 0
+    ? Math.min(numero, 100)
+    : 4
+}
+
+/*
+ * Filtra y pagina en cliente para el modo simulado,
+ * manteniendo el mismo contrato que el backend.
+ */
+function listarAportacionesPaginadasMock({
+  pagina,
+  limite,
+  busqueda,
+  estado,
+}) {
+  const registros = listarAportacionesMock()
+
+  const texto = prepararTexto(busqueda)
+    .toLocaleLowerCase('es')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+
+  const filtrados = registros.filter(
+    (registro) => {
+      if (estado && registro.aportacion.estado !== estado) {
+        return false
+      }
+
+      if (!texto) {
+        return true
+      }
+
+      const nombre = prepararTexto(
+        registro.estudiante?.nombre_completo,
+      )
+        .toLocaleLowerCase('es')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+
+      const cuenta = prepararTexto(
+        registro.aportacion.num_cuenta,
+      )
+
+      return nombre.includes(texto) || cuenta.includes(texto)
+    },
+  )
+
+  const total = filtrados.length
+  const inicio = (pagina - 1) * limite
+
+  return {
+    elementos: filtrados.slice(inicio, inicio + limite),
+    total,
+    pagina,
+    limite,
+    total_paginas: total ? Math.ceil(total / limite) : 0,
+  }
+}
+
+/*
+ * Obtiene una página de aportaciones desde el backend,
+ * con el estado y la búsqueda resueltos en el servidor.
+ */
+async function listarAportacionesPaginadasBackend({
+  pagina,
+  limite,
+  busqueda,
+  estado,
+}) {
+  const parametros = new URLSearchParams({
+    pagina: String(pagina),
+    limite: String(limite),
+  })
+
+  if (estado) {
+    parametros.set('estado', estado)
+  }
+
+  const texto = prepararTexto(busqueda)
+
+  if (texto) {
+    parametros.set('busqueda', texto)
+  }
+
+  const respuesta = await peticionApi(
+    `/aportaciones/pendientes?${parametros.toString()}`,
+  )
+
+  if (!Array.isArray(respuesta?.elementos)) {
+    throw new AportacionAdminError(
+      'El servidor no devolvió una página válida de aportaciones.',
+    )
+  }
+
+  const aportaciones = respuesta.elementos.map(normalizarAportacion)
+
+  const elementos = aportaciones.map((aportacion) => ({
+    aportacion,
+
+    estudiante: {
+      num_cuenta: aportacion.num_cuenta,
+
+      nombre_completo:
+        aportacion.nombre_estudiante || null,
+    },
+  }))
+
+  return {
+    elementos,
+    total: prepararCantidadTotal(respuesta.total),
+    pagina: prepararPagina(respuesta.pagina),
+    limite: prepararLimite(respuesta.limite),
+    totalPaginas: Math.max(
+      1,
+      prepararCantidadTotal(respuesta.total_paginas),
+    ),
+  }
+}
+
+/*
  * Obtiene las aportaciones del único
  * usuario mock habilitado actualmente.
  */
@@ -949,6 +1095,39 @@ export async function listarAportaciones() {
       : await listarAportacionesBackend()
 
   return clonarDatos(registros)
+}
+
+/*
+ * Devuelve una página de aportaciones.
+ * La paginación, el estado y los totales los resuelve el backend;
+ * el frontend no descarga el listado completo.
+ */
+export async function listarAportacionesPaginadas({
+  pagina = 1,
+  limite = 4,
+  busqueda = '',
+  estado = null,
+} = {}) {
+  const paginaPreparada = prepararPagina(pagina)
+  const limitePreparado = prepararLimite(limite)
+  const texto = prepararTexto(busqueda)
+  const estadoTexto = prepararTexto(estado) || null
+
+  const resultado = usarDatosAdminSimulados
+    ? listarAportacionesPaginadasMock({
+        pagina: paginaPreparada,
+        limite: limitePreparado,
+        busqueda: texto,
+        estado: estadoTexto,
+      })
+    : await listarAportacionesPaginadasBackend({
+        pagina: paginaPreparada,
+        limite: limitePreparado,
+        busqueda: texto,
+        estado: estadoTexto,
+      })
+
+  return clonarDatos(resultado)
 }
 
 // Devuelve unicamente las aportaciones pertenecientes al estudiante identificado por su numero de cuenta.

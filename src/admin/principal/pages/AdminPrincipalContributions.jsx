@@ -29,7 +29,7 @@ import {
   AportacionAdminError,
   ESTADOS_APORTACION,
   descargarComprobanteAportacion,
-  listarAportaciones,
+  listarAportacionesPaginadas,
 } from '../services/adminAportacionesService.js'
 
 import '../styles/AdminPrincipalContributions.css'
@@ -291,10 +291,38 @@ function AdminPrincipalContributions() {
     setBusqueda,
   ] = useState('')
 
+  /*
+   * Búsqueda aplicada contra el backend, con retraso para no
+   * consultar en cada tecla.
+   */
+  const [
+    busquedaAplicada,
+    setBusquedaAplicada,
+  ] = useState('')
+
   const [
     paginaActual,
     setPaginaActual,
   ] = useState(1)
+
+  const [
+    totalResultados,
+    setTotalResultados,
+  ] = useState(0)
+
+  const [
+    totalPaginas,
+    setTotalPaginas,
+  ] = useState(1)
+
+  const [
+    cantidadesPorPestana,
+    setCantidadesPorPestana,
+  ] = useState({
+    [ESTADOS_APORTACION.PENDIENTE]: 0,
+    [ESTADOS_APORTACION.APROBADO]: 0,
+    [ESTADOS_APORTACION.RECHAZADO]: 0,
+  })
 
   /*
    * Identificador de la aportación cuyo PDF se está
@@ -306,7 +334,22 @@ function AdminPrincipalContributions() {
   ] = useState(null)
 
   /*
-   * Consulta el servicio al cargar la pantalla.
+   * Aplica la búsqueda con un pequeño retraso.
+   */
+  useEffect(
+    () => {
+      const temporizador = setTimeout(() => {
+        setBusquedaAplicada(busqueda.trim())
+        setPaginaActual(1)
+      }, 300)
+
+      return () => clearTimeout(temporizador)
+    },
+    [busqueda],
+  )
+
+  /*
+   * Consulta la página actual al backend.
    *
    * El servicio decide si debe utilizar el usuario
    * mock o el backend real.
@@ -318,17 +361,29 @@ function AdminPrincipalContributions() {
       async function cargarAportaciones() {
         setCargando(true)
         setMensajeError('')
-        setAportaciones([])
 
         try {
-          const registros =
-            await listarAportaciones()
+          const pagina = await listarAportacionesPaginadas({
+            pagina: paginaActual,
+            limite: APORTACIONES_POR_PAGINA,
+            busqueda: busquedaAplicada,
+            estado: pestanaActiva,
+          })
 
           if (!vistaActiva) {
             return
           }
 
-          setAportaciones(registros)
+          const paginas = Math.max(1, pagina.totalPaginas)
+
+          if (paginaActual > paginas) {
+            setPaginaActual(paginas)
+            return
+          }
+
+          setAportaciones(pagina.elementos)
+          setTotalResultados(pagina.total)
+          setTotalPaginas(paginas)
         } catch (error) {
           if (!vistaActiva) {
             return
@@ -368,43 +423,65 @@ function AdminPrincipalContributions() {
         vistaActiva = false
       }
     },
-    [intentoCarga],
+    [
+      intentoCarga,
+      paginaActual,
+      pestanaActiva,
+      busquedaAplicada,
+    ],
   )
 
   /*
-   * Cuenta todos los registros de cada estado.
-   *
-   * Las cantidades no cambian cuando el usuario
-   * escribe dentro del filtro.
+   * Obtiene el total de cada pestaña con una consulta por estado
+   * (limite=1) para no descargar el listado completo.
    */
-  const cantidadesPorPestana =
-    useMemo(
-      () =>
-        aportaciones.reduce(
-          (cantidades, registro) => {
-            const estado =
-              registro.aportacion.estado
+  useEffect(
+    () => {
+      let vistaActiva = true
 
-            cantidades[estado] =
-              (
-                cantidades[estado] ?? 0
-              ) + 1
+      async function cargarCantidades() {
+        try {
+          const resultados = await Promise.all(
+            PESTANAS_APORTACIONES.map((pestana) =>
+              listarAportacionesPaginadas({
+                pagina: 1,
+                limite: 1,
+                estado: pestana.id,
+              }),
+            ),
+          )
 
-            return cantidades
-          },
-          {
-            [ESTADOS_APORTACION.PENDIENTE]:
-              0,
+          if (!vistaActiva) {
+            return
+          }
 
-            [ESTADOS_APORTACION.APROBADO]:
-              0,
+          const cantidades = {}
 
-            [ESTADOS_APORTACION.RECHAZADO]:
-              0,
-          },
-        ),
-      [aportaciones],
-    )
+          resultados.forEach((resultado, indice) => {
+            cantidades[PESTANAS_APORTACIONES[indice].id] =
+              resultado.total
+          })
+
+          setCantidadesPorPestana((anteriores) => ({
+            ...anteriores,
+            ...cantidades,
+          }))
+        } catch {
+          /*
+           * Si fallan los contadores no se bloquea el listado;
+           * se conservan los valores previos.
+           */
+        }
+      }
+
+      cargarCantidades()
+
+      return () => {
+        vistaActiva = false
+      }
+    },
+    [intentoCarga],
+  )
 
   /*
    * Obtiene la configuración visual
@@ -416,126 +493,11 @@ function AdminPrincipalContributions() {
         pestana.id === pestanaActiva,
     ) ?? PESTANAS_APORTACIONES[0]
 
-  /*
-   * Primero selecciona las aportaciones
-   * pertenecientes a la pestaña activa.
-   */
-  const aportacionesPestana =
-    useMemo(
-      () =>
-        aportaciones.filter(
-          (registro) =>
-            registro.aportacion.estado ===
-            pestanaActiva,
-        ),
-      [
-        aportaciones,
-        pestanaActiva,
-      ],
-    )
-
-  /*
-   * El único filtro permitido consulta
-   * el nombre y el número de cuenta.
-   */
-  const aportacionesFiltradas =
-    useMemo(
-      () => {
-        const textoBuscado =
-          normalizarBusqueda(busqueda)
-
-        if (!textoBuscado) {
-          return aportacionesPestana
-        }
-
-        return aportacionesPestana.filter(
-          (registro) => {
-            const nombre =
-              normalizarBusqueda(
-                obtenerNombreEstudiante(
-                  registro,
-                ),
-              )
-
-            const numeroCuenta =
-              normalizarBusqueda(
-                registro
-                  .aportacion
-                  .num_cuenta,
-              )
-
-            return (
-              nombre.includes(
-                textoBuscado,
-              ) ||
-              numeroCuenta.includes(
-                textoBuscado,
-              )
-            )
-          },
-        )
-      },
-      [
-        aportacionesPestana,
-        busqueda,
-      ],
-    )
-
   const hayFiltroAplicado =
     busqueda.trim().length > 0
 
   const existenResultados =
-    aportacionesFiltradas.length > 0
-
-  const totalPaginas = Math.max(
-    1,
-    Math.ceil(
-      aportacionesFiltradas.length /
-        APORTACIONES_POR_PAGINA,
-    ),
-  )
-
-  /*
-   * Evita conservar una página que dejó
-   * de existir después de cambiar el filtro.
-   */
-  useEffect(
-    () => {
-      setPaginaActual(
-        (paginaAnterior) =>
-          Math.min(
-            paginaAnterior,
-            totalPaginas,
-          ),
-      )
-    },
-    [totalPaginas],
-  )
-
-  /*
-   * Obtiene únicamente los registros
-   * correspondientes a la página actual.
-   */
-  const aportacionesPagina =
-    useMemo(
-      () => {
-        const indiceInicial =
-          (
-            paginaActual - 1
-          ) *
-          APORTACIONES_POR_PAGINA
-
-        return aportacionesFiltradas.slice(
-          indiceInicial,
-          indiceInicial +
-            APORTACIONES_POR_PAGINA,
-        )
-      },
-      [
-        aportacionesFiltradas,
-        paginaActual,
-      ],
-    )
+    aportaciones.length > 0
 
   /*
    * Construye los botones numéricos
@@ -552,9 +514,6 @@ function AdminPrincipalContributions() {
         ),
       [totalPaginas],
     )
-
-  const totalResultados =
-    aportacionesFiltradas.length
 
   const primerResultado =
     totalResultados === 0
@@ -589,11 +548,11 @@ function AdminPrincipalContributions() {
    */
   function actualizarBusqueda(evento) {
     setBusqueda(evento.target.value)
-    setPaginaActual(1)
   }
 
   function limpiarFiltro() {
     setBusqueda('')
+    setBusquedaAplicada('')
     setPaginaActual(1)
   }
 
@@ -889,17 +848,15 @@ function AdminPrincipalContributions() {
               <Search aria-hidden="true" />
 
               <h3>
-                {aportacionesPestana.length ===
-                0
-                  ? 'No hay aportaciones en esta sección'
-                  : 'No encontramos resultados'}
+                {hayFiltroAplicado
+                  ? 'No encontramos resultados'
+                  : 'No hay aportaciones en esta sección'}
               </h3>
 
               <p>
-                {aportacionesPestana.length ===
-                0
-                  ? 'Las aportaciones aparecerán aquí cuando alcancen este estado.'
-                  : 'Cambia la búsqueda o limpia el filtro aplicado.'}
+                {hayFiltroAplicado
+                  ? 'Cambia la búsqueda o limpia el filtro aplicado.'
+                  : 'Las aportaciones aparecerán aquí cuando alcancen este estado.'}
               </p>
 
               {hayFiltroAplicado && (
@@ -958,7 +915,7 @@ function AdminPrincipalContributions() {
                 </thead>
 
                 <tbody>
-                  {aportacionesPagina.map(
+                  {aportaciones.map(
                     (registro) => {
                       const {
                         aportacion,
