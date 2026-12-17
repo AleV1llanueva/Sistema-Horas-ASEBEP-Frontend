@@ -410,6 +410,18 @@ function ContributionDetail() {
     aportacion?.estado ===
     ESTADOS_APORTACION.RECHAZADO
 
+  /*
+   * Tras aprobar una aportación el backend elimina el archivo del
+   * comprobante del servidor y limpia las rutas. El registro histórico se
+   * conserva, pero ya no hay archivo que consultar.
+   */
+  const comprobanteDepurado =
+    Boolean(aportacion) &&
+    aportacion.estado ===
+      ESTADOS_APORTACION.APROBADO &&
+    !prepararTexto(aportacion.ruta_pdf) &&
+    !prepararTexto(aportacion.ruta_imagen)
+
   const {
     IconoEstado,
     IconoAviso,
@@ -645,6 +657,16 @@ function ContributionDetail() {
                               aportacion
                                 .comentario
                             }
+                          </p>
+                        )}
+
+                        {comprobanteDepurado && (
+                          <p className="contribution-detail-notice__justification">
+                            Comprobante depurado: el
+                            archivo se eliminó del
+                            servidor tras aprobar la
+                            aportación. Tu registro
+                            histórico se conserva.
                           </p>
                         )}
                       </div>

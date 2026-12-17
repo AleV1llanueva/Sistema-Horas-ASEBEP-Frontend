@@ -25,6 +25,7 @@ import {
 import {
   AportacionAdminError,
   ESTADOS_APORTACION,
+  aportacionTieneComprobante,
   descargarComprobanteAportacion,
   listarAportacionesPaginadas,
 } from '../services/adminAportacionesService.js'
@@ -942,6 +943,11 @@ function AdminPrincipalContributions() {
                           aportacion.estado,
                         )
 
+                      const tieneComprobante =
+                        aportacionTieneComprobante(
+                          aportacion,
+                        )
+
                       return (
                         <tr
                           key={
@@ -1042,38 +1048,47 @@ function AdminPrincipalContributions() {
                                 />
                               </button>
 
-                              <button
-                                type="button"
-                                title="Descargar comprobante"
-                                aria-label={
-                                  `Descargar comprobante de ${nombreEstudiante}`
-                                }
-                                disabled={
-                                  descargandoAportacion ===
-                                  Number(
-                                    aportacion.id,
-                                  )
-                                }
-                                onClick={() =>
-                                  descargarComprobante(
-                                    registro,
-                                  )
-                                }
-                              >
-                                {descargandoAportacion ===
-                                  Number(
-                                    aportacion.id,
-                                  ) ? (
-                                  <LoaderCircle
-                                    className="admin-contribution-actions__loader"
-                                    aria-hidden="true"
-                                  />
-                                ) : (
-                                  <Download
-                                    aria-hidden="true"
-                                  />
-                                )}
-                              </button>
+                              {tieneComprobante ? (
+                                <button
+                                  type="button"
+                                  title="Descargar comprobante"
+                                  aria-label={
+                                    `Descargar comprobante de ${nombreEstudiante}`
+                                  }
+                                  disabled={
+                                    descargandoAportacion ===
+                                    Number(
+                                      aportacion.id,
+                                    )
+                                  }
+                                  onClick={() =>
+                                    descargarComprobante(
+                                      registro,
+                                    )
+                                  }
+                                >
+                                  {descargandoAportacion ===
+                                    Number(
+                                      aportacion.id,
+                                    ) ? (
+                                    <LoaderCircle
+                                      className="admin-contribution-actions__loader"
+                                      aria-hidden="true"
+                                    />
+                                  ) : (
+                                    <Download
+                                      aria-hidden="true"
+                                    />
+                                  )}
+                                </button>
+                              ) : (
+                                <span
+                                  className="admin-contribution-actions__depured"
+                                  title="El comprobante fue eliminado tras aprobar la aportación"
+                                >
+                                  Comprobante depurado
+                                </span>
+                              )}
                             </div>
                           </td>
                         </tr>

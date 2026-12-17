@@ -132,6 +132,24 @@ export class EstudianteAportacionesError
   }
 }
 
+/*
+ * Indica si la aportación todavía conserva un comprobante descargable.
+ *
+ * Al aprobar una aportación el backend elimina el archivo del disco y
+ * limpia `ruta_pdf`/`ruta_imagen` (quedan en null), por lo que no existe
+ * nada que descargar y la interfaz debe ocultar/deshabilitar el botón.
+ */
+export function aportacionTieneComprobante(aportacion) {
+  if (!esObjeto(aportacion)) {
+    return false
+  }
+
+  return Boolean(
+    prepararTexto(aportacion.ruta_pdf) ||
+      prepararTexto(aportacion.ruta_imagen),
+  )
+}
+
 /* FUNCIONES GENERALES */
 function esObjeto(valor) {
   return (
@@ -490,10 +508,17 @@ function normalizarAportacion(
   }
 
   if (!rutaPdf) {
-    throw new EstudianteAportacionesError(
-      'La aportación no contiene la ruta del comprobante PDF.',
-      'RUTA_PDF_INVALIDA',
-    )
+    /*
+     * El backend limpia las rutas al aprobar una aportación (el
+     * comprobante se elimina del servidor para liberar espacio).
+     * Una aportación pendiente o rechazada sí debe traer ruta.
+     */
+    if (estado !== ESTADOS_APORTACION.APROBADO) {
+      throw new EstudianteAportacionesError(
+        'La aportación no contiene la ruta del comprobante PDF.',
+        'RUTA_PDF_INVALIDA',
+      )
+    }
   }
 
   const descripcion =
@@ -531,7 +556,7 @@ function normalizarAportacion(
 
     descripcion,
 
-    ruta_pdf: rutaPdf,
+    ruta_pdf: rutaPdf || null,
 
     ruta_imagen: rutaImagen,
 

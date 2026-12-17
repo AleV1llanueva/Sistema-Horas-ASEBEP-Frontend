@@ -33,6 +33,7 @@ import {
 import {
   AportacionAdminError,
   ESTADOS_APORTACION,
+  aportacionTieneComprobante,
   descargarComprobanteAportacion,
   obtenerAportacion,
   revisarAportacion,
@@ -421,6 +422,21 @@ function AdminPrincipalContributionDetail() {
       return undefined
     }
 
+    /*
+     * Si el comprobante fue depurado (aportación aprobada sin rutas),
+     * no se intenta descargar: el endpoint respondería 404.
+     */
+    if (
+      !aportacionTieneComprobante(
+        registro.aportacion,
+      )
+    ) {
+      setVistaPrevia(null)
+      setErrorVistaPrevia('')
+      setCargandoVistaPrevia(false)
+      return undefined
+    }
+
     let componenteMontado = true
     let urlCreada = null
 
@@ -492,7 +508,10 @@ function AdminPrincipalContributionDetail() {
   async function descargarComprobante() {
     if (
       descargandoComprobante ||
-      !aportacion?.id
+      !aportacion?.id ||
+      !aportacionTieneComprobante(
+        aportacion,
+      )
     ) {
       return
     }
@@ -717,6 +736,20 @@ function AdminPrincipalContributionDetail() {
         aportacion.ruta_imagen,
       ),
     )
+
+  /*
+   * Tras aprobar una aportación el backend elimina el archivo del
+   * comprobante y limpia las rutas: ya no hay nada que previsualizar
+   * ni descargar.
+   */
+  const comprobanteDisponible =
+    aportacionTieneComprobante(
+      aportacion,
+    )
+
+  const comprobanteDepurado =
+    !comprobanteDisponible &&
+    aportacionAprobada
 
   return (
     <section className="admin-contribution-detail-page">
@@ -970,9 +1003,11 @@ function AdminPrincipalContributionDetail() {
               <p>Comprobante</p>
 
               <h2>
-                {tieneImagen
-                  ? 'Imagen adjunta'
-                  : 'Archivo PDF'}
+                {comprobanteDepurado
+                  ? 'Comprobante depurado'
+                  : tieneImagen
+                    ? 'Imagen adjunta'
+                    : 'Archivo PDF'}
               </h2>
             </div>
           </header>
@@ -1015,68 +1050,79 @@ function AdminPrincipalContributionDetail() {
                   <FileText aria-hidden="true" />
 
                   <h3>
-                    {errorVistaPrevia
-                      ? 'No se pudo mostrar la vista previa'
-                      : 'Descarga el comprobante'}
+                    {comprobanteDepurado
+                      ? 'Comprobante depurado'
+                      : errorVistaPrevia
+                        ? 'No se pudo mostrar la vista previa'
+                        : 'Descarga el comprobante'}
                   </h3>
 
                   <p>
-                    {errorVistaPrevia ||
-                      (tieneImagen
-                        ? 'La imagen del comprobante está disponible para revisión y descarga.'
-                        : 'El archivo PDF está disponible para revisión y descarga.')}
+                    {comprobanteDepurado
+                      ? 'El archivo se eliminó del servidor al aprobar la aportación para liberar espacio. El registro histórico se conserva.'
+                      : errorVistaPrevia ||
+                        (tieneImagen
+                          ? 'La imagen del comprobante está disponible para revisión y descarga.'
+                          : 'El archivo PDF está disponible para revisión y descarga.')}
                   </p>
                 </div>
               )}
           </div>
 
           <div className="admin-contribution-detail-file__actions">
-            <button
-              className="admin-contribution-detail-button admin-contribution-detail-button--download"
-              type="button"
-              disabled={descargandoComprobante}
-              onClick={descargarComprobante}
-            >
-              {descargandoComprobante ? (
-                <LoaderCircle
-                  className="admin-contribution-detail-file__loader"
-                  aria-hidden="true"
-                />
-              ) : (
-                <Download aria-hidden="true" />
-              )}
-
-              {descargandoComprobante
-                ? 'Descargando...'
-                : tieneImagen
-                  ? 'Descargar imagen'
-                  : 'Descargar PDF'}
-            </button>
-
-            {vistaPrevia && (
-              <a
-                className="admin-contribution-detail-button admin-contribution-detail-button--open"
-                href={vistaPrevia.url}
-                target="_blank"
-                rel="noopener noreferrer"
+            {comprobanteDisponible && (
+              <button
+                className="admin-contribution-detail-button admin-contribution-detail-button--download"
+                type="button"
+                disabled={descargandoComprobante}
+                onClick={descargarComprobante}
               >
-                <ExternalLink aria-hidden="true" />
+                {descargandoComprobante ? (
+                  <LoaderCircle
+                    className="admin-contribution-detail-file__loader"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Download aria-hidden="true" />
+                )}
 
-                Abrir en pestaña nueva
-              </a>
+                {descargandoComprobante
+                  ? 'Descargando...'
+                  : tieneImagen
+                    ? 'Descargar imagen'
+                    : 'Descargar PDF'}
+              </button>
             )}
+
+            {comprobanteDisponible &&
+              vistaPrevia && (
+                <a
+                  className="admin-contribution-detail-button admin-contribution-detail-button--open"
+                  href={vistaPrevia.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <ExternalLink aria-hidden="true" />
+
+                  Abrir en pestaña nueva
+                </a>
+              )}
           </div>
 
           <div className="admin-contribution-detail-file__name">
             <span>
-              Nombre registrado
+              {comprobanteDepurado
+                ? 'Estado del comprobante'
+                : 'Nombre registrado'}
             </span>
 
             <strong>
-              {obtenerNombreArchivo(
-                aportacion.ruta_imagen ||
-                  aportacion.ruta_pdf,
-              )}
+              {comprobanteDepurado
+                ? 'No disponible (depurado tras la aprobación)'
+                : obtenerNombreArchivo(
+                    aportacion.ruta_imagen ||
+                      aportacion.ruta_pdf,
+                  )}
             </strong>
           </div>
         </aside>
