@@ -2,10 +2,12 @@ import * as AlertDialog from '@radix-ui/react-alert-dialog'
 import {
   ArrowLeft,
   CalendarDays,
+  Check,
   CheckCircle2,
   CircleX,
   Clock3,
   Download,
+  ExternalLink,
   FileText,
   Hash,
   Layers3,
@@ -36,6 +38,14 @@ import {
   obtenerAportacion,
   revisarAportacion,
 } from '../services/adminAportacionesService.js'
+
+import {
+  agruparMesesPorAnio,
+  alternarSeleccionMeses,
+  describirSeleccionMeses,
+  ESTADOS_MES,
+  nombreMes,
+} from '../services/mesesAportacion.js'
 
 import '../styles/AdminPrincipalContributionsDetail.css'
 
@@ -220,9 +230,9 @@ function AdminPrincipalContributionDetail() {
   ] = useState(null)
 
   const [
-    mesesAprobados,
-    setMesesAprobados,
-  ] = useState('')
+    mesesSeleccionados,
+    setMesesSeleccionados,
+  ] = useState([])
 
   const [
     justificacion,
@@ -238,6 +248,25 @@ function AdminPrincipalContributionDetail() {
     descargandoComprobante,
     setDescargandoComprobante,
   ] = useState(false)
+
+  /*
+   * Vista previa del comprobante: el blob descargado y su URL de
+   * objeto. La URL se revoca al salir o al cambiar de aportación.
+   */
+  const [
+    vistaPrevia,
+    setVistaPrevia,
+  ] = useState(null)
+
+  const [
+    cargandoVistaPrevia,
+    setCargandoVistaPrevia,
+  ] = useState(false)
+
+  const [
+    errorVistaPrevia,
+    setErrorVistaPrevia,
+  ] = useState('')
 
   /*
    * Carga la aportación seleccionada.
@@ -316,6 +345,26 @@ function AdminPrincipalContributionDetail() {
   }
 
   /*
+   * Selección lineal de meses en el diálogo de aprobación:
+   * clic en un pendiente selecciona desde el primer pendiente hasta él;
+   * clic en el primero pendiente reduce la selección a ese mes.
+   */
+  function alternarMes(clave) {
+    if (procesandoRevision) {
+      return
+    }
+
+    setMesesSeleccionados((actual) =>
+      alternarSeleccionMeses({
+        meses: mesesCobrables,
+        primeroPendiente,
+        seleccion: actual,
+        claveClic: clave,
+      }),
+    )
+  }
+
+  /*
    * Abre la confirmación correspondiente.
    *
    * Las acciones solamente están disponibles
@@ -332,7 +381,7 @@ function AdminPrincipalContributionDetail() {
     }
 
     setAccionPendiente(accion)
-    setMesesAprobados('')
+    setMesesSeleccionados([])
     setJustificacion('')
     setDialogoAbierto(true)
   }
@@ -358,13 +407,20 @@ function AdminPrincipalContributionDetail() {
     accionPendiente ===
     ACCIONES_REVISION.APROBAR
 
+  const mesesCobrables =
+    registro?.aportacion?.meses ?? []
+
+  const primeroPendiente =
+    registro?.aportacion?.primero_pendiente ??
+    null
+
   const cantidadMeses =
-    Number(mesesAprobados)
+    mesesSeleccionados.length
 
   const mesesValidos =
-    mesesAprobados !== '' &&
-    Number.isInteger(cantidadMeses) &&
-    cantidadMeses > 0
+    esAprobacion
+      ? cantidadMeses > 0
+      : true
 
   const justificacionPreparada =
     justificacion.trim()
@@ -380,6 +436,83 @@ function AdminPrincipalContributionDetail() {
       esAprobacion &&
       !mesesValidos
     )
+
+  /*
+   * Vista previa del comprobante.
+   *
+   * Se descarga una sola vez el comprobante de la aportación abierta y se
+   * muestra incrustado según su tipo MIME: imagen o PDF. La URL del blob
+   * se libera al desmontar o al cambiar de aportación.
+   */
+  useEffect(() => {
+    if (!registro?.aportacion?.id) {
+      setVistaPrevia(null)
+      return undefined
+    }
+
+    let componenteMontado = true
+    let urlCreada = null
+
+    async function cargarVistaPrevia() {
+      setCargandoVistaPrevia(true)
+      setErrorVistaPrevia('')
+
+      try {
+        const { archivo, nombre } =
+          await descargarComprobanteAportacion(
+            registro.aportacion.id,
+          )
+
+        if (!componenteMontado) {
+          return
+        }
+
+        urlCreada = URL.createObjectURL(
+          archivo,
+        )
+
+        const tipoMime =
+          archivo.type || ''
+
+        setVistaPrevia({
+          url: urlCreada,
+          nombre,
+          tipoMime,
+          esImagen:
+            tipoMime.startsWith('image/'),
+          esPdf:
+            tipoMime === 'application/pdf' ||
+            (!tipoMime.startsWith('image/') &&
+              nombre.toLowerCase().endsWith('.pdf')),
+        })
+      } catch (errorVista) {
+        if (!componenteMontado) {
+          return
+        }
+
+        setVistaPrevia(null)
+        setErrorVistaPrevia(
+          errorVista instanceof Error
+            ? errorVista.message
+            : 'No fue posible cargar la vista previa.',
+        )
+      } finally {
+        if (componenteMontado) {
+          setCargandoVistaPrevia(false)
+        }
+      }
+    }
+
+    cargarVistaPrevia()
+
+    return () => {
+      componenteMontado = false
+
+      if (urlCreada) {
+        URL.revokeObjectURL(urlCreada)
+      }
+    }
+  }, [registro?.aportacion?.id])
 
   /*
    * Descarga el PDF del comprobante y lo guarda con el
@@ -819,6 +952,60 @@ function AdminPrincipalContributionDetail() {
               )}
           </dl>
 
+          {/* Estado de los meses cobrables del becario. */}
+          {mesesCobrables.length > 0 && (
+            <section className="admin-contribution-detail-description">
+              <h3>
+                Estado de los meses
+              </h3>
+
+              <div className="admin-contribution-detail-months">
+                {agruparMesesPorAnio(
+                  mesesCobrables,
+                ).map((grupo) => (
+                  <div
+                    key={grupo.anio}
+                    className="admin-contribution-detail-months__group"
+                  >
+                    <p className="admin-contribution-detail-months__year">
+                      {grupo.anio}
+                    </p>
+
+                    <ul className="admin-contribution-detail-months__list">
+                      {grupo.meses.map((mes) => (
+                        <li
+                          key={mes.clave}
+                          className={
+                            `admin-contribution-detail-month admin-contribution-detail-month--${mes.estado}`
+                          }
+                          title={
+                            mes.estado === ESTADOS_MES.PAGADO
+                              ? 'Mes pagado'
+                              : mes.estado === ESTADOS_MES.NO_INICIADO
+                                ? 'Mes por adelantado'
+                                : 'Mes pendiente'
+                          }
+                        >
+                          {mes.estado ===
+                            ESTADOS_MES.PAGADO && (
+                            <Check
+                              className="admin-contribution-detail-month__icon"
+                              aria-label="Pagado"
+                            />
+                          )}
+
+                          <span>
+                            {nombreMes(mes.mes)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           {/*
             Justificación registrada por el administrador
             al aprobar o rechazar la aportación.
@@ -837,7 +1024,7 @@ function AdminPrincipalContributionDetail() {
           )}
         </article>
 
-        {/* Área reservada para el PDF. */}
+        {/* Vista previa y descarga del comprobante. */}
         <aside className="admin-contribution-detail-card admin-contribution-detail-file">
           <header>
             <FileText aria-hidden="true" />
@@ -853,19 +1040,60 @@ function AdminPrincipalContributionDetail() {
             </div>
           </header>
 
-          <div className="admin-contribution-detail-file__unavailable">
-            <FileText aria-hidden="true" />
+          <div className="admin-contribution-detail-file__preview">
+            {cargandoVistaPrevia && (
+              <div className="admin-contribution-detail-file__unavailable">
+                <LoaderCircle
+                  className="admin-contribution-detail-file__loader"
+                  aria-hidden="true"
+                />
 
-            <h3>
-              Descarga el comprobante
-            </h3>
+                <p>
+                  Cargando vista previa...
+                </p>
+              </div>
+            )}
 
-            <p>
-              {tieneImagen
-                ? 'La imagen del comprobante está disponible para revisión y descarga.'
-                : 'El archivo PDF está disponible para revisión y descarga.'}
-            </p>
+            {!cargandoVistaPrevia &&
+              vistaPrevia?.esImagen && (
+                <img
+                  className="admin-contribution-detail-file__image"
+                  src={vistaPrevia.url}
+                  alt={`Comprobante ${vistaPrevia.nombre}`}
+                />
+              )}
 
+            {!cargandoVistaPrevia &&
+              vistaPrevia?.esPdf && (
+                <iframe
+                  className="admin-contribution-detail-file__pdf"
+                  src={vistaPrevia.url}
+                  title={`Comprobante ${vistaPrevia.nombre}`}
+                />
+              )}
+
+            {!cargandoVistaPrevia &&
+              !vistaPrevia && (
+                <div className="admin-contribution-detail-file__unavailable">
+                  <FileText aria-hidden="true" />
+
+                  <h3>
+                    {errorVistaPrevia
+                      ? 'No se pudo mostrar la vista previa'
+                      : 'Descarga el comprobante'}
+                  </h3>
+
+                  <p>
+                    {errorVistaPrevia ||
+                      (tieneImagen
+                        ? 'La imagen del comprobante está disponible para revisión y descarga.'
+                        : 'El archivo PDF está disponible para revisión y descarga.')}
+                  </p>
+                </div>
+              )}
+          </div>
+
+          <div className="admin-contribution-detail-file__actions">
             <button
               className="admin-contribution-detail-button admin-contribution-detail-button--download"
               type="button"
@@ -887,6 +1115,19 @@ function AdminPrincipalContributionDetail() {
                   ? 'Descargar imagen'
                   : 'Descargar PDF'}
             </button>
+
+            {vistaPrevia && (
+              <a
+                className="admin-contribution-detail-button admin-contribution-detail-button--open"
+                href={vistaPrevia.url}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <ExternalLink aria-hidden="true" />
+
+                Abrir en pestaña nueva
+              </a>
+            )}
           </div>
 
           <div className="admin-contribution-detail-file__name">
@@ -1030,37 +1271,121 @@ function AdminPrincipalContributionDetail() {
             </AlertDialog.Description>
 
             {esAprobacion && (
-              <label className="admin-contribution-review-dialog__field">
+              <div className="admin-contribution-review-dialog__field">
                 <span>
                   Meses que serán aprobados
                 </span>
 
-                <input
-                  type="number"
-                  min="1"
-                  step="1"
-                  inputMode="numeric"
-                  value={mesesAprobados}
-                  disabled={
-                    procesandoRevision
-                  }
-                  aria-invalid={
-                    mesesAprobados !== '' &&
-                    !mesesValidos
-                  }
-                  placeholder="Ejemplo: 2"
-                  onChange={(evento) =>
-                    setMesesAprobados(
-                      evento.target.value,
-                    )
-                  }
-                />
+                {mesesCobrables.length === 0 ? (
+                  <small>
+                    El becario no tiene un periodo de beca válido; no se
+                    pueden seleccionar meses.
+                  </small>
+                ) : (
+                  <>
+                    <div className="admin-contribution-review-dialog__months">
+                      {agruparMesesPorAnio(
+                        mesesCobrables,
+                      ).map((grupo) => (
+                        <div
+                          key={grupo.anio}
+                          className="admin-contribution-review-dialog__month-group"
+                        >
+                          <p className="admin-contribution-review-dialog__year">
+                            {grupo.anio}
+                          </p>
 
-                <small>
-                  Debe ser un número entero
-                  mayor que cero.
-                </small>
-              </label>
+                          <div className="admin-contribution-review-dialog__month-list">
+                            {grupo.meses.map((mes) => {
+                              const pagado =
+                                mes.estado ===
+                                ESTADOS_MES.PAGADO
+
+                              const seleccionado =
+                                mesesSeleccionados.includes(
+                                  mes.clave,
+                                )
+
+                              /*
+                               * Se pueden seleccionar los meses pendientes y
+                               * los que aún no inician (pago por adelantado).
+                               */
+                              const seleccionable =
+                                !pagado &&
+                                primeroPendiente !==
+                                  null &&
+                                mes.clave >=
+                                  primeroPendiente
+
+                              return (
+                                <button
+                                  key={mes.clave}
+                                  type="button"
+                                  className={
+                                    `admin-contribution-review-dialog__month admin-contribution-review-dialog__month--${mes.estado}` +
+                                    (seleccionado
+                                      ? ' admin-contribution-review-dialog__month--selected'
+                                      : '')
+                                  }
+                                  disabled={
+                                    pagado ||
+                                    !seleccionable ||
+                                    procesandoRevision
+                                  }
+                                  aria-pressed={
+                                    seleccionado
+                                  }
+                                  title={
+                                    pagado
+                                      ? 'Mes ya pagado'
+                                      : mes.estado ===
+                                          ESTADOS_MES.NO_INICIADO
+                                        ? 'Mes por adelantado'
+                                        : 'Seleccionar'
+                                  }
+                                  onClick={() =>
+                                    alternarMes(
+                                      mes.clave,
+                                    )
+                                  }
+                                >
+                                  {pagado && (
+                                    <Check
+                                      className="admin-contribution-review-dialog__month-icon"
+                                      aria-label="Pagado"
+                                    />
+                                  )}
+
+                                  {nombreMes(
+                                    mes.mes,
+                                  )}
+                                </button>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <p
+                      className="admin-contribution-review-dialog__summary"
+                      aria-live="polite"
+                    >
+                      {mesesSeleccionados.length >
+                      0
+                        ? describirSeleccionMeses(
+                          {
+                            meses:
+                              mesesCobrables,
+                            seleccion:
+                              mesesSeleccionados,
+                          },
+                        )
+                        : 'Selecciona hasta qué mes se aprueba el comprobante. Los meses con ✓ ya están pagados; los meses futuros se pagan por adelantado.'}
+                    </p>
+                  </>
+                )}
+              </div>
             )}
 
             <label className="admin-contribution-review-dialog__field">

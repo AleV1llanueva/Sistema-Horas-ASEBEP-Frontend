@@ -174,6 +174,33 @@ function normalizarFechaSubida(valor) {
 }
 
 /*
+ * Normaliza la lista de meses cobrables que envía el backend.
+ * El backend ya aplica la regla (2024: feb-dic; 2025+: feb-nov; enero
+ * nunca; hasta noviembre del año actual), así que aquí solo se valida
+ * la forma.
+ */
+function normalizarMeses(meses) {
+  if (!Array.isArray(meses)) {
+    return []
+  }
+
+  return meses
+    .filter(
+      (mes) =>
+        esObjeto(mes) &&
+        /^\d{4}-\d{2}$/.test(
+          prepararTexto(mes.clave),
+        ),
+    )
+    .map((mes) => ({
+      clave: prepararTexto(mes.clave),
+      anio: Number(mes.anio),
+      mes: Number(mes.mes),
+      estado: prepararTexto(mes.estado),
+    }))
+}
+
+/*
  * Normaliza únicamente los campos definidos
  * por AportacionResponse en el backend.
  */
@@ -271,6 +298,15 @@ function normalizarAportacion(
     comentario:
       prepararTexto(
         aportacion.comentario,
+      ) || null,
+
+    meses: normalizarMeses(
+      aportacion.meses,
+    ),
+
+    primero_pendiente:
+      prepararTexto(
+        aportacion.primero_pendiente,
       ) || null,
   }
 }
@@ -765,6 +801,111 @@ async function listarAportacionesBackend() {
 }
 
 /*
+ * En modo simulado no hay backend que calcule los meses cobrables.
+ * Se derivan con la misma regla (2024: feb-dic; 2025+: feb-nov; enero
+ * nunca; hasta noviembre del año actual) a partir del inicio del mock,
+ * descontando los meses de las aportaciones aprobadas.
+ */
+function mesesCobrablesSimulados(anio) {
+  return anio <= 2024
+    ? [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    : [2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+}
+
+function calcularMesesSimulados(aportacion, todas) {
+  const anioInicio = Number(
+    usuarioMock.datosBecario?.anioInicio,
+  )
+  const mesInicio = Number(
+    usuarioMock.datosBecario?.mesInicio ?? 2,
+  )
+
+  if (!Number.isInteger(anioInicio)) {
+    return { meses: [], primero_pendiente: null }
+  }
+
+  const ahora = new Date()
+  const meses = []
+  let anio = anioInicio
+  let mes = mesInicio
+
+  // Un año de adelanto, igual que el backend.
+  const ultimoAnio = ahora.getFullYear() + 1
+
+  while (
+    anio < ultimoAnio ||
+    (anio === ultimoAnio && mes <= 11)
+  ) {
+    const cobrables = mesesCobrablesSimulados(anio)
+
+    if (cobrables.includes(mes)) {
+      meses.push({
+        clave: `${anio}-${String(mes).padStart(2, '0')}`,
+        anio,
+        mes,
+      })
+    }
+
+    if (mes === 12) {
+      mes = 1
+      anio += 1
+    } else {
+      mes += 1
+    }
+  }
+
+  const lista = meses
+  const pagados = new Set()
+
+  // Las aportaciones aprobadas se acumulan en orden cronológico.
+  todas
+    .filter(
+      (otra) =>
+        otra.estado ===
+        ESTADOS_APORTACION.APROBADO,
+    )
+    .sort((a, b) => a.id - b.id)
+    .forEach((otra) => {
+      const cantidad = Number(otra.meses_aprobados) || 0
+      const primerPendiente = lista.find(
+        (item) => !pagados.has(item.clave),
+      )
+      const inicio = primerPendiente
+        ? lista.indexOf(primerPendiente)
+        : lista.length
+
+      lista
+        .slice(inicio, inicio + cantidad)
+        .forEach((item) => pagados.add(item.clave))
+    })
+
+  const mesActual = {
+    anio: ahora.getFullYear(),
+    mes: ahora.getMonth() + 1,
+  }
+
+  const mesesConEstado = lista.map((item) => ({
+    ...item,
+    estado: pagados.has(item.clave)
+      ? 'pagado'
+      : item.anio > mesActual.anio ||
+          (item.anio === mesActual.anio &&
+            item.mes > mesActual.mes)
+        ? 'no_iniciado'
+        : 'pendiente',
+  }))
+
+  const pendiente = mesesConEstado.find(
+    (item) => item.estado !== 'pagado',
+  )
+
+  return {
+    meses: mesesConEstado,
+    primero_pendiente: pendiente?.clave ?? null,
+  }
+}
+
+/*
  * Obtiene las aportaciones del único
  * usuario mock habilitado actualmente.
  */
@@ -782,9 +923,18 @@ function listarAportacionesMock() {
   const aportaciones =
     leerAportacionesSimuladas()
 
+  const conMeses =
+    aportaciones.map((aportacion) => ({
+      ...aportacion,
+      ...calcularMesesSimulados(
+        aportacion,
+        aportaciones,
+      ),
+    }))
+
   return ordenarAportaciones(
     relacionarAportacionesConEstudiantes(
-      aportaciones,
+      conMeses,
       estudiantes,
     ),
   )

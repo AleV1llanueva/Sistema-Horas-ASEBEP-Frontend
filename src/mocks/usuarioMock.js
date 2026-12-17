@@ -43,6 +43,7 @@ export const usuarioMock = {
   datosBecario: {
     periodoInicio: 'III PAC',
     anioInicio: 2024,
+    mesInicio: 2,
     horasAcumuladas: 250,
     horasFaltantes: 130,
     mesesSinPagar: 2,

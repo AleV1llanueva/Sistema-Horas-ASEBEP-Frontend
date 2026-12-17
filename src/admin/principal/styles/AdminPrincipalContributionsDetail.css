@@ -444,6 +444,122 @@
     tabular-nums;
 }
 
+/* Estado de los meses cobrables (solo lectura) */
+.admin-contribution-detail-months {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.admin-contribution-detail-months__group
+  p {
+  margin: 0 0 6px;
+  color: var(--admin-focus);
+  font-size: var(--admin-text-xs);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.admin-contribution-detail-months__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-contribution-detail-month {
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  color: var(--admin-text-soft);
+  border: 1px solid var(--admin-border);
+  border-radius: 7px;
+  background: #fbfcfd;
+  font-size: var(--admin-text-xs);
+  font-weight: 700;
+}
+
+.admin-contribution-detail-month__icon {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.admin-contribution-detail-month--pagado {
+  color: #28734e;
+  border-color: #c3e2d1;
+  background: #e5f5ec;
+}
+
+.admin-contribution-detail-month--no_iniciado {
+  color: var(--admin-muted);
+  border-style: dashed;
+  background: transparent;
+}
+
+/* Vista previa del comprobante */
+.admin-contribution-detail-file__preview {
+  min-height: 225px;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.admin-contribution-detail-file__preview
+  .admin-contribution-detail-file__unavailable {
+  flex: 1;
+}
+
+.admin-contribution-detail-file__image,
+.admin-contribution-detail-file__pdf {
+  width: 100%;
+  flex: 1;
+  border: 1px solid var(--admin-border);
+  border-radius: 10px;
+  background: #f8fbfd;
+}
+
+.admin-contribution-detail-file__image {
+  max-height: 520px;
+  object-fit: contain;
+}
+
+.admin-contribution-detail-file__pdf {
+  min-height: 420px;
+  border: 1px solid var(--admin-border);
+}
+
+.admin-contribution-detail-file__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.admin-contribution-detail-file__actions
+  .admin-contribution-detail-button {
+  width: 100%;
+  min-width: 0;
+  text-decoration: none;
+}
+
+.admin-contribution-detail-button--open {
+  color: var(--admin-navy);
+  border: 1px solid var(--admin-border);
+  background: var(--admin-white);
+}
+
+.admin-contribution-detail-button--open:hover {
+  border-color: #bdcedb;
+  background: var(--admin-hover);
+  transform: translateY(-1px);
+}
+
 /* COMPROBANTE PDF */
 .admin-contribution-detail-file {
   display: flex;
@@ -942,6 +1058,107 @@
   color: var(--admin-muted);
   font-size: var(--admin-text-xs);
   line-height: 1.45;
+}
+
+/* Selector de meses del diálogo */
+.admin-contribution-review-dialog__months {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.admin-contribution-review-dialog__year {
+  margin: 0 0 6px;
+  color: var(--admin-focus);
+  font-size: var(--admin-text-xs);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+/* Una fila de meses por año; si no caben, hace scroll horizontal. */
+.admin-contribution-review-dialog__month-list {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.admin-contribution-review-dialog__month {
+  min-width: 82px;
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: 4px;
+  padding: 0 8px;
+  color: var(--admin-text);
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  background: #fbfcfd;
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    color 150ms ease,
+    border-color 150ms ease,
+    background 150ms ease,
+    transform 150ms ease;
+}
+
+.admin-contribution-review-dialog__month-icon {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.admin-contribution-review-dialog__month:hover:not(:disabled) {
+  border-color: var(--admin-focus);
+  background: var(--admin-white);
+}
+
+.admin-contribution-review-dialog__month--pagado {
+  color: #28734e;
+  border-color: #c3e2d1;
+  background: #e5f5ec;
+  cursor: not-allowed;
+  opacity: 0.9;
+}
+
+.admin-contribution-review-dialog__month--no_iniciado {
+  color: var(--admin-text-soft);
+  border-style: dashed;
+}
+
+.admin-contribution-review-dialog__month--selected {
+  color: var(--admin-white);
+  border-color: var(--admin-navy);
+  background: var(--admin-navy);
+  box-shadow:
+    0 5px 12px
+    rgb(0 43 79 / 18%);
+}
+
+.admin-contribution-review-dialog__month--selected:hover:not(:disabled) {
+  background: var(--admin-navy-hover);
+}
+
+.admin-contribution-review-dialog__month:disabled {
+  cursor: not-allowed;
+  transform: none;
+}
+
+.admin-contribution-review-dialog__summary {
+  margin: 2px 0 0;
+  color: var(--admin-text-soft);
+  font-size: var(--admin-text-xs);
+  font-weight: 700;
+  line-height: 1.5;
 }
 
 /* Botones del diálogo */
