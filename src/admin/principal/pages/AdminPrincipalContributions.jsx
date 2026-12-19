@@ -991,7 +991,8 @@ function AdminPrincipalContributions() {
                             <span className="admin-contribution-reference">
                               {
                                 aportacion
-                                  .num_referencia
+                                  .num_referencia ||
+                                'Sin referencia'
                               }
                             </span>
                           </td>

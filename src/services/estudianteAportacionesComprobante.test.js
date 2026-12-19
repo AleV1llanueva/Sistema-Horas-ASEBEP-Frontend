@@ -124,4 +124,20 @@ describe('aportaciones aprobadas sin comprobante', () => {
     expect(aportaciones[0].ruta_pdf).toBeNull()
     expect(aportaciones[0].estado).toBe('Aprobado')
   })
+
+  it('listarAportacionesEstudiante acepta una aportación sin referencia (null)', async () => {
+    const sinReferencia = {
+      ...filaAprobadaDepurada(),
+      num_referencia: null,
+    }
+
+    fetch.mockImplementation(() =>
+      Promise.resolve(respuestaJson([sinReferencia])),
+    )
+
+    const aportaciones = await listarAportacionesEstudiante()
+
+    expect(aportaciones).toHaveLength(1)
+    expect(aportaciones[0].num_referencia).toBeNull()
+  })
 })

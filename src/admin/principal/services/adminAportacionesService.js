@@ -236,10 +236,11 @@ function normalizarAportacion(
       aportacion.num_cuenta,
     )
 
+  // La referencia es opcional: el backend puede devolver null.
   const numeroReferencia =
     prepararTexto(
       aportacion.num_referencia,
-    )
+    ) || null
 
   const rutaPdf =
     prepararTexto(
@@ -254,12 +255,6 @@ function normalizarAportacion(
   if (!numeroCuenta) {
     throw new AportacionAdminError(
       'Una aportación no contiene número de cuenta.',
-    )
-  }
-
-  if (!numeroReferencia) {
-    throw new AportacionAdminError(
-      'Una aportación no contiene número de referencia.',
     )
   }
 

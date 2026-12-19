@@ -794,7 +794,8 @@ function AdminPrincipalContributionDetail() {
               <h2>
                 {
                   aportacion
-                    .num_referencia
+                    .num_referencia ||
+                  'Sin referencia'
                 }
               </h2>
             </div>
@@ -888,7 +889,8 @@ function AdminPrincipalContributionDetail() {
                 <dd>
                   {
                     aportacion
-                      .num_referencia
+                      .num_referencia ||
+                    'No disponible'
                   }
                 </dd>
               </div>

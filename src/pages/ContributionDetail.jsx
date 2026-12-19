@@ -574,7 +574,8 @@ function ContributionDetail() {
                       Aportación{' '}
                       {
                         aportacion
-                          .num_referencia
+                          .num_referencia ||
+                        'sin referencia'
                       }
                     </h2>
 

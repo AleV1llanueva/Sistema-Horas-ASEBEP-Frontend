@@ -102,4 +102,23 @@ describe('servicio administrativo: comprobante depurado', () => {
     expect(registros).toHaveLength(1)
     expect(registros[0].aportacion.ruta_pdf).toBeNull()
   })
+
+  it('listarAportaciones acepta una aportación sin referencia (null)', async () => {
+    const sinReferencia = {
+      ...filaAprobadaDepurada(),
+      num_referencia: null,
+    }
+
+    fetch.mockImplementation((url) => {
+      if (url.endsWith('/aportaciones/pendientes')) {
+        return Promise.resolve(respuestaJson([sinReferencia]))
+      }
+      return Promise.resolve(respuestaJson([]))
+    })
+
+    const registros = await listarAportaciones()
+
+    expect(registros).toHaveLength(1)
+    expect(registros[0].aportacion.num_referencia).toBeNull()
+  })
 })

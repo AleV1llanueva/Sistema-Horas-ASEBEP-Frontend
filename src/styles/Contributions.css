@@ -665,7 +665,7 @@
   position: relative;
   z-index: 1201;
   overflow: hidden;
-  padding: 24px;
+  padding: 0;
   border: 1px solid #cddde8;
   border-radius: 13px;
   background: #ffffff;
@@ -673,6 +673,34 @@
     0 24px 70px rgb(4 22 36 / 28%);
   outline: none;
   animation: student-contributions-dialog-in 200ms ease-out both;
+}
+
+/* Header fijo: título y botón de cerrar alineados en una fila. */
+.student-contributions-dialog__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-shrink: 0;
+  padding: 22px 24px 16px;
+  border-bottom: 1px solid #e1e7ec;
+}
+
+.student-contributions-dialog__heading {
+  min-width: 0;
+}
+
+.student-contributions-dialog__heading h2 {
+  margin: 0;
+  color: #10283e;
+  font-size: 1rem;
+}
+
+.student-contributions-dialog__heading p {
+  margin: 5px 0 0;
+  color: #778593;
+  font-size: 0.69rem;
+  line-height: 1.5;
 }
 
 .student-contributions-dialog__handle {
@@ -684,10 +712,7 @@
   height: 40px;
   display: grid;
   place-items: center;
-  position: absolute;
-  z-index: 1;
-  top: 14px;
-  right: 14px;
+  flex-shrink: 0;
   padding: 0;
   color: #31536d;
   border: 1px solid #d1dbe3;
@@ -719,12 +744,8 @@
 .student-contributions-dialog__body {
   min-height: 0;
   overflow-y: auto;
-  padding-right: 4px;
+  padding: 18px 24px 24px;
   overscroll-behavior: contain;
-}
-
-.student-contributions-dialog .student-contributions-form-heading {
-  padding-right: 48px;
 }
 
 .student-contributions-dialog
@@ -737,23 +758,6 @@
 }
 
 /* FORMULARIO */
-.student-contributions-form-heading {
-  margin-bottom: 15px;
-}
-
-.student-contributions-form-heading h2 {
-  margin: 0;
-  color: #10283e;
-  font-size: 0.96rem;
-}
-
-.student-contributions-form-heading p {
-  margin: 5px 0 0;
-  color: #778593;
-  font-size: 0.69rem;
-  line-height: 1.5;
-}
-
 .student-contributions-form {
   display: grid;
   gap: 15px;
@@ -770,16 +774,25 @@
   grid-column: 1 / -1;
 }
 
-/* SELECTOR DEL PDF */
+/* SELECTOR DEL COMPROBANTE */
 .student-contributions-upload-field {
   display: grid;
   gap: 8px;
 }
 
-.student-contributions-upload-field > label {
+.student-contributions-field__label {
   color: #526575;
   font-size: 0.7rem;
   font-weight: 700;
+}
+
+.student-contributions-field__required {
+  color: #bb3e4c;
+}
+
+.student-contributions-field__optional {
+  color: #82909c;
+  font-weight: 500;
 }
 
 .student-contributions-dropzone {
@@ -860,18 +873,24 @@
   pointer-events: none;
 }
 
-/* Resumen del PDF seleccionado. */
+/* Resumen del comprobante seleccionado. */
 .student-contributions-file-preview {
   min-width: 0;
   display: grid;
   grid-template-columns:
-    74px minmax(0, 1fr) 36px;
+    74px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   padding: 8px 10px;
   border: 1px solid #dbe2e8;
   border-radius: 9px;
   background: #ffffff;
+}
+
+.student-contributions-file-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .student-contributions-file-thumbnail {
@@ -1064,9 +1083,21 @@
   align-items: center;
   justify-content: flex-end;
   gap: 12px;
-  margin-top: 3px;
-  padding-top: 14px;
+  flex-shrink: 0;
+  margin: 0;
+  padding: 16px 24px;
   border-top: 1px solid #e1e7ec;
+}
+
+/* Indicador de carga mientras se envía el formulario. */
+.student-contributions-spinner {
+  animation: student-contributions-spin 900ms linear infinite;
+}
+
+@keyframes student-contributions-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .student-contributions-button {
@@ -1130,7 +1161,7 @@
 }
 
 .student-contributions-submit-note {
-  margin: -5px 0 0;
+  margin: 0;
   color: #82909c;
   font-size: 0.61rem;
   line-height: 1.45;
@@ -1545,33 +1576,33 @@
   .student-contributions-dialog {
     width: 100%;
     max-height: 92dvh;
-    padding: 16px 16px
-      calc(14px + env(safe-area-inset-bottom));
+    padding: 0;
     border-radius: 18px 18px 0 0;
     border-bottom: 0;
     animation: student-contributions-sheet-in 240ms ease-out both;
   }
 
   .student-contributions-dialog__handle {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    z-index: 2;
     width: 42px;
     height: 4px;
     display: block;
-    flex-shrink: 0;
-    margin: 0 auto 12px;
+    margin: 0;
     border-radius: 999px;
     background: #d3dee7;
+    transform: translateX(-50%);
+  }
+
+  .student-contributions-dialog__header {
+    padding: 22px 16px 14px;
   }
 
   .student-contributions-dialog__close {
-    top: 12px;
-    right: 12px;
     min-width: 44px;
     min-height: 44px;
-  }
-
-  .student-contributions-dialog
-    .student-contributions-form-heading {
-    padding-right: 52px;
   }
 
   .student-contributions-dialog
@@ -1580,18 +1611,14 @@
   }
 
   .student-contributions-dialog__body {
-    padding-right: 0;
+    padding: 16px 16px 20px;
   }
 
   .student-contributions-form-actions {
     align-items: stretch;
     flex-direction: column-reverse;
-    position: sticky;
-    bottom: 0;
-    z-index: 1;
-    margin-top: 0;
-    padding: 12px 0 2px;
-    background: #ffffff;
+    padding: 12px 16px
+      calc(12px + env(safe-area-inset-bottom));
   }
 
   .student-contributions-button {
@@ -1600,8 +1627,7 @@
   }
 
   .student-contributions-submit-note {
-    margin-top: 0;
-    text-align: center;
+    text-align: left;
   }
 
   .student-contributions-state {
@@ -1621,7 +1647,7 @@
 
   .student-contributions-file-preview {
     grid-template-columns:
-      58px minmax(0, 1fr) 34px;
+      58px minmax(0, 1fr) auto;
     gap: 9px;
   }
 
@@ -1646,6 +1672,10 @@
   .student-contributions-panel,
   .student-contributions-dialog,
   .student-contributions-dialog__overlay {
+    animation: none;
+  }
+
+  .student-contributions-spinner {
     animation: none;
   }
 

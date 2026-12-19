@@ -452,11 +452,12 @@ function normalizarAportacion(
       aportacion.numeroCuenta,
     )
 
+  // La referencia es opcional: el backend puede devolver null.
   const numeroReferencia =
     prepararTexto(
       aportacion.num_referencia ??
       aportacion.numeroReferencia,
-    )
+    ) || null
 
   const descripcionPreparada =
     prepararTexto(
@@ -497,13 +498,6 @@ function normalizarAportacion(
     throw new EstudianteAportacionesError(
       'La aportación no contiene número de cuenta.',
       'NUMERO_CUENTA_INVALIDO',
-    )
-  }
-
-  if (!numeroReferencia) {
-    throw new EstudianteAportacionesError(
-      'La aportación no contiene número de referencia.',
-      'REFERENCIA_INVALIDA',
     )
   }
 
@@ -679,18 +673,12 @@ function convertirAContrato(
  * VALIDACIÓN DEL FORMULARIO
  * ======================================================= */
 
+/*
+ * El número de referencia es opcional. Si llega vacío se devuelve
+ * string vacío (el backend lo guarda como NULL).
+ */
 function validarNumeroReferencia(valor) {
-  const numeroReferencia =
-    prepararTexto(valor)
-
-  if (!numeroReferencia) {
-    throw new EstudianteAportacionesError(
-      'Ingresa el número de referencia del comprobante.',
-      'REFERENCIA_OBLIGATORIA',
-    )
-  }
-
-  return numeroReferencia
+  return prepararTexto(valor)
 }
 
 function validarDescripcion(valor) {
@@ -717,6 +705,9 @@ function validarDescripcion(valor) {
  * No se agrega un límite de tamaño inventado porque el
  * contrato actual no establece uno.
  */
+export const TAMANO_MAXIMO_COMPROBANTE =
+  10 * 1024 * 1024
+
 export function validarComprobante(
   archivo,
   tipoEsperado,
@@ -728,6 +719,16 @@ export function validarComprobante(
     throw new EstudianteAportacionesError(
       'Selecciona el comprobante en formato PDF o imagen.',
       'COMPROBANTE_OBLIGATORIO',
+    )
+  }
+
+  if (
+    Number.isFinite(Number(archivo.size)) &&
+    Number(archivo.size) > TAMANO_MAXIMO_COMPROBANTE
+  ) {
+    throw new EstudianteAportacionesError(
+      'El comprobante no puede superar los 10 MB.',
+      'ARCHIVO_DEMASIADO_GRANDE',
     )
   }
 
@@ -763,6 +764,10 @@ export function validarComprobante(
         ),
     )
 
+  // Sin `tipoEsperado` se acepta cualquiera de los formatos válidos.
+  const aceptaCualquiera =
+    !tipoEsperado
+
   if (
     tipoEsperado === 'pdf' &&
     !esPdf
@@ -773,7 +778,7 @@ export function validarComprobante(
     )
   }
 
-  if (esPdf && tipoEsperado !== 'imagen') {
+  if (esPdf && (aceptaCualquiera || tipoEsperado !== 'imagen')) {
     /*
      * Algunos navegadores pueden entregar el tipo MIME vacío.
      * En ese caso se conserva la validación por extensión.
@@ -804,6 +809,13 @@ export function validarComprobante(
       tipoEsperado === 'imagen'
         ? 'La imagen debe ser JPG, PNG o WEBP.'
         : 'El comprobante debe ser un archivo PDF, JPG, PNG o WEBP.',
+      'FORMATO_ARCHIVO_INVALIDO',
+    )
+  }
+
+  if (tipoEsperado === 'pdf') {
+    throw new EstudianteAportacionesError(
+      'El comprobante debe ser un archivo PDF.',
       'FORMATO_ARCHIVO_INVALIDO',
     )
   }
@@ -875,7 +887,7 @@ function normalizarDatosRegistro(
         .numeroReferencia ??
       datosFormulario
         .num_referencia,
-    )
+    ) || null
 
   const descripcion =
     validarDescripcion(
@@ -892,21 +904,38 @@ function normalizarDatosRegistro(
 
   /*
    * `archivo` se conserva por compatibilidad con el
-   * formulario anterior, que solo enviaba un PDF.
+   * formulario anterior, que solo enviaba un comprobante.
    */
   const archivoUnico =
     datosFormulario.archivo
 
   const pdfSeleccionado =
     archivoPdfCrudo ||
-    archivoUnico
+    (archivoUnico &&
+    !archivoImagenCrudo &&
+    prepararTexto(archivoUnico.name)
+      .toLocaleLowerCase('es')
+      .endsWith('.pdf')
+      ? archivoUnico
+      : null)
+
+  // Si el formulario unificado manda el archivo en `archivoUnico`,
+  // puede ser PDF o imagen: se detecta automáticamente.
+  const comprobanteUnico =
+    archivoUnico &&
+    !archivoPdfCrudo &&
+    !archivoImagenCrudo
+      ? validarComprobante(archivoUnico)
+      : null
 
   const comprobantePdf =
-    pdfSeleccionado
+    pdfSeleccionado && !comprobanteUnico
       ? validarComprobantePdf(
           pdfSeleccionado,
         )
-      : null
+      : comprobanteUnico?.tipo === 'pdf'
+        ? comprobanteUnico
+        : null
 
   const comprobanteImagen =
     archivoImagenCrudo
@@ -914,7 +943,9 @@ function normalizarDatosRegistro(
           archivoImagenCrudo,
           'imagen',
         )
-      : null
+      : comprobanteUnico?.tipo === 'imagen'
+        ? comprobanteUnico
+        : null
 
   if (
     !comprobantePdf &&
@@ -1202,7 +1233,9 @@ function registrarAportacionSimulada({
   const aportaciones =
     leerAportacionesSimuladas()
 
+  // Sin referencia no hay duplicado posible: se guarda NULL.
   const referenciaUtilizada =
+    Boolean(numeroReferencia) &&
     aportaciones.some(
       (aportacion) =>
         aportacion.num_referencia ===
@@ -1251,7 +1284,7 @@ function registrarAportacionSimulada({
       numeroCuenta,
 
     num_referencia:
-      numeroReferencia,
+      numeroReferencia || null,
 
     descripcion,
 
@@ -1424,13 +1457,15 @@ async function registrarAportacionBackend({
     new FormData()
 
   /*
-   * El backend acepta `archivo_pdf` y `archivo_imagen`
-   * como campos opcionales, pero exige al menos uno.
+   * El backend acepta `num_referencia` vacío y lo guarda como NULL.
+   * Se envía solo si existe para no depender de cadenas vacías.
    */
-  formulario.append(
-    'num_referencia',
-    numeroReferencia,
-  )
+  if (numeroReferencia) {
+    formulario.append(
+      'num_referencia',
+      numeroReferencia,
+    )
+  }
 
   formulario.append(
     'descripcion',

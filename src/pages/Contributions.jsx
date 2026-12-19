@@ -43,22 +43,16 @@ import {
   calcularResumenDeuda,
   CUOTA_MENSUAL_APORTACION,
   ESTADOS_APORTACION,
+  FORMATOS_COMPROBANTE_ACEPTADOS,
   listarAportacionesEstudiante,
   registrarAportacionEstudiante,
   validarComprobante,
-  validarComprobantePdf,
 } from '../services/estudianteAportacionesService.js'
 
 /*
- * Valores del atributo `accept` de cada selector.
- *
- * El usuario puede adjuntar un PDF, una imagen o ambos.
+ * El único comprobante aceptado puede ser un PDF o
+ * una imagen (JPG, PNG, WEBP).
  */
-const FORMATOS_PDF_ACEPTADOS =
-  '.pdf,application/pdf'
-
-const FORMATOS_IMAGEN_ACEPTADOS =
-  '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp'
 
 import {
   notificarError,
@@ -147,7 +141,6 @@ function crearFormularioInicial() {
     numeroReferencia: '',
     descripcion: '',
     archivo: null,
-    archivoImagen: null,
   }
 }
 
@@ -159,7 +152,6 @@ function crearErroresIniciales() {
     numeroReferencia: '',
     descripcion: '',
     archivo: '',
-    archivoImagen: '',
   }
 }
 
@@ -381,8 +373,29 @@ function useVistaPreviaImagen(
   return urlVista
 }
 
+/*
+ * Determina si el archivo es una imagen (para vista previa y etiqueta).
+ */
+function archivoEsImagen(archivo) {
+  if (!archivo) {
+    return false
+  }
+
+  const nombre =
+    prepararTexto(archivo.name)
+      .toLocaleLowerCase('es')
+
+  return /\.(jpe?g|png|webp)$/.test(nombre)
+}
+
+/*
+ * Zona única de carga para el comprobante (PDF o imagen).
+ *
+ * Acepta arrastrar y soltar o el botón selector. Al seleccionar
+ * un archivo válido lo entrega al formulario; si falla mantiene
+ * el archivo anterior y muestra el error.
+ */
 function SelectorComprobante({
-  tipo,
   archivo,
   error,
   deshabilitado,
@@ -399,12 +412,10 @@ function SelectorComprobante({
   ] = useState(false)
 
   const esImagen =
-    tipo === 'imagen'
+    archivoEsImagen(archivo)
 
   const idCampo =
-    esImagen
-      ? 'comprobante-imagen-aportacion'
-      : 'comprobante-aportacion'
+    'comprobante-aportacion'
 
   const idAyuda =
     `ayuda-${idCampo}`
@@ -429,11 +440,9 @@ function SelectorComprobante({
     }
 
     try {
+      // Sin tipo fijo: se aceptan PDF e imágenes (JPG, PNG, WEBP).
       validarComprobante(
         archivoSeleccionado,
-        esImagen
-          ? 'imagen'
-          : 'pdf',
       )
 
       onError('')
@@ -446,8 +455,13 @@ function SelectorComprobante({
           ? errorValidacion.message
           : 'El archivo seleccionado no es válido.'
 
-      onSeleccionar(null)
+      // No se borra el archivo que ya estaba seleccionado.
       onError(mensaje)
+
+      if (referenciaInput.current) {
+        referenciaInput.current.value =
+          ''
+      }
     }
   }
 
@@ -528,10 +542,17 @@ function SelectorComprobante({
 
   return (
     <div className="student-contributions-upload-field">
-      <label htmlFor={idCampo}>
-        {esImagen
-          ? 'Comprobante en imagen (JPG, PNG o WEBP, opcional)'
-          : 'Comprobante PDF (opcional)'}
+      <label
+        className="student-contributions-field__label"
+        htmlFor={idCampo}
+      >
+        Comprobante{' '}
+        <span
+          className="student-contributions-field__required"
+          aria-hidden="true"
+        >
+          *
+        </span>
       </label>
 
       {!archivo && (
@@ -552,21 +573,16 @@ function SelectorComprobante({
           />
 
           <strong>
-            {esImagen
-              ? 'Arrastra la imagen aquí o selecciónala'
-              : 'Arrastra el PDF aquí o selecciónalo'}
+            Arrastra tu comprobante aquí o selecciónalo
           </strong>
 
           <span>
-            {esImagen
-              ? 'Formatos aceptados: JPG, PNG o WEBP.'
-              : 'Formato aceptado: PDF.'}
+            Formatos aceptados: PDF, JPG, PNG o WEBP
+            (máximo 10 MB).
           </span>
 
           <span className="student-contributions-select-file">
-            {esImagen
-              ? 'Seleccionar imagen'
-              : 'Seleccionar PDF'}
+            Seleccionar archivo
           </span>
 
           <input
@@ -574,11 +590,7 @@ function SelectorComprobante({
             id={idCampo}
             className="student-contributions-file-input"
             type="file"
-            accept={
-              esImagen
-                ? FORMATOS_IMAGEN_ACEPTADOS
-                : FORMATOS_PDF_ACEPTADOS
-            }
+            accept={FORMATOS_COMPROBANTE_ACEPTADOS}
             disabled={deshabilitado}
             aria-invalid={
               Boolean(error)
@@ -600,9 +612,7 @@ function SelectorComprobante({
           id={idAyuda}
           className="student-contributions-field__help"
         >
-          {esImagen
-            ? 'Solo se aceptan imágenes JPG, PNG o WEBP.'
-            : 'Solo se aceptan comprobantes en formato PDF.'}
+          Adjunta un comprobante en PDF o imagen legible.
         </p>
       )}
 
@@ -641,6 +651,8 @@ function SelectorComprobante({
             </strong>
 
             <span>
+              {esImagen ? 'Imagen' : 'PDF'}
+              {' · '}
               {
                 formatearTamanioArchivo(
                   archivo.size,
@@ -659,18 +671,50 @@ function SelectorComprobante({
             </small>
           </div>
 
-          <button
-            className="student-contributions-remove-file"
-            type="button"
-            disabled={deshabilitado}
-            aria-label={
-              `Quitar ${archivo.name}`
-            }
-            title="Quitar archivo"
-            onClick={quitarArchivo}
-          >
-            <X aria-hidden="true" />
-          </button>
+          <div className="student-contributions-file-actions">
+            <button
+              className="student-contributions-remove-file"
+              type="button"
+              disabled={deshabilitado}
+              aria-label={
+                `Reemplazar ${archivo.name}`
+              }
+              title="Reemplazar archivo"
+              onClick={() => {
+                if (referenciaInput.current) {
+                  referenciaInput.current.click()
+                }
+              }}
+            >
+              <RotateCcw aria-hidden="true" />
+            </button>
+
+            <input
+              ref={referenciaInput}
+              id={idCampo}
+              className="student-contributions-file-input"
+              type="file"
+              accept={FORMATOS_COMPROBANTE_ACEPTADOS}
+              disabled={deshabilitado}
+              aria-label="Reemplazar comprobante"
+              onChange={
+                manejarCambioArchivo
+              }
+            />
+
+            <button
+              className="student-contributions-remove-file"
+              type="button"
+              disabled={deshabilitado}
+              aria-label={
+                `Quitar ${archivo.name}`
+              }
+              title="Quitar archivo"
+              onClick={quitarArchivo}
+            >
+              <X aria-hidden="true" />
+            </button>
+          </div>
         </div>
       )}
     </div>
@@ -683,9 +727,9 @@ function SelectorComprobante({
 
 function InformacionAntesDeEnviar() {
   const recomendaciones = [
-    'Verifica que el número de referencia sea correcto.',
+    'Adjunta un comprobante legible en PDF o imagen.',
+    'Si tu comprobante tiene número de referencia, escríbelo.',
     'Describe brevemente a qué corresponde el comprobante.',
-    'Confirma que el comprobante sea legible y esté en formato PDF o imagen.',
     'Los meses serán determinados por el administrador durante la revisión.',
   ]
 
@@ -759,6 +803,11 @@ function TarjetaAportacion({
     Icono: IconoEstado,
   } = informacionEstado
 
+  const numeroReferencia =
+    prepararTexto(
+      aportacion.num_referencia,
+    )
+
   return (
     <article className="student-contribution-card">
       {/* Fecha real en que se envió el comprobante. */}
@@ -795,14 +844,11 @@ function TarjetaAportacion({
 
         <strong
           title={
-            aportacion
-              .num_referencia
+            numeroReferencia ||
+            'Sin referencia'
           }
         >
-          {
-            aportacion
-              .num_referencia
-          }
+          {numeroReferencia || '—'}
         </strong>
       </div>
 
@@ -822,7 +868,9 @@ function TarjetaAportacion({
         className="student-contribution-view-button"
         type="button"
         aria-label={
-          `Ver detalle de la aportación con referencia ${aportacion.num_referencia}`
+          numeroReferencia
+            ? `Ver detalle de la aportación con referencia ${numeroReferencia}`
+            : 'Ver detalle de la aportación'
         }
         title="Ver detalle"
         onClick={() =>
@@ -841,6 +889,13 @@ function TarjetaAportacion({
  * FORMULARIO DE APORTACIÓN (MODAL)
  * ======================================================= */
 
+/*
+ * El formulario vive dentro del modal. Estructura:
+ *
+ * - Header fijo: título + botón cerrar.
+ * - Body scrollable: campos e información.
+ * - Footer fijo: Cancelar y Enviar ($form="formulario-aportacion").
+ */
 function FormularioAportacion({
   formulario,
   erroresFormulario,
@@ -848,251 +903,252 @@ function FormularioAportacion({
   enviando,
   onCambioCampo,
   onSeleccionarArchivo,
-  onSeleccionarImagen,
   onErrorArchivo,
-  onErrorImagen,
   onQuitarArchivo,
-  onQuitarImagen,
   onCancelar,
   onEnviar,
 }) {
   return (
-    <>
-      <header className="student-contributions-form-heading">
-        <h2 id="titulo-dialog-aportacion">
-          Enviar aportación
-        </h2>
+    <form
+      id="formulario-aportacion"
+      className="student-contributions-form"
+      noValidate
+      onSubmit={onEnviar}
+    >
+      <div className="student-contributions-form-grid">
+        <div
+          className={
+            erroresFormulario
+              .numeroReferencia
+              ? 'student-contributions-field student-contributions-field--full student-contributions-field--invalid'
+              : 'student-contributions-field student-contributions-field--full'
+          }
+        >
+          <label
+            className="student-contributions-field__label"
+            htmlFor="numero-referencia-aportacion"
+          >
+            Número de referencia{' '}
+            <span className="student-contributions-field__optional">
+              (opcional)
+            </span>
+          </label>
 
-        <p id="descripcion-dialog-aportacion">
-          Completa los datos y adjunta el
-          comprobante en formato PDF o imagen.
-        </p>
-      </header>
-
-      <form
-        className="student-contributions-form"
-        noValidate
-        onSubmit={onEnviar}
-      >
-        <div className="student-contributions-form-grid">
-          <div
-            className={
+          <input
+            id="numero-referencia-aportacion"
+            name="numeroReferencia"
+            type="text"
+            value={
+              formulario
+                .numeroReferencia
+            }
+            disabled={enviando}
+            autoComplete="off"
+            aria-invalid={
+              Boolean(
+                erroresFormulario
+                  .numeroReferencia,
+              )
+            }
+            aria-describedby={
               erroresFormulario
                 .numeroReferencia
-                ? 'student-contributions-field student-contributions-field--full student-contributions-field--invalid'
-                : 'student-contributions-field student-contributions-field--full'
+                ? 'error-numero-referencia-aportacion'
+                : 'ayuda-numero-referencia-aportacion'
             }
-          >
-            <label htmlFor="numero-referencia-aportacion">
-              Número de referencia
-            </label>
+            placeholder="Ejemplo: AP-2026-0004"
+            onChange={onCambioCampo}
+          />
 
-            <input
-              id="numero-referencia-aportacion"
-              name="numeroReferencia"
-              type="text"
-              value={
-                formulario
-                  .numeroReferencia
-              }
-              disabled={enviando}
-              autoComplete="off"
-              aria-invalid={
-                Boolean(
+          {erroresFormulario
+            .numeroReferencia ? (
+            <p
+              id="error-numero-referencia-aportacion"
+              className="student-contributions-field__error"
+              role="alert"
+            >
+              <CircleAlert
+                aria-hidden="true"
+              />
+
+              <span>
+                {
                   erroresFormulario
-                    .numeroReferencia,
-                )
-              }
-              aria-describedby={
+                    .numeroReferencia
+                }
+              </span>
+            </p>
+          ) : (
+            <p
+              id="ayuda-numero-referencia-aportacion"
+              className="student-contributions-field__help"
+            >
+              Si tu comprobante tiene una referencia, inclúyela.
+            </p>
+          )}
+        </div>
+
+        <div
+          className={
+            erroresFormulario
+              .descripcion
+              ? 'student-contributions-field student-contributions-field--full student-contributions-field--invalid'
+              : 'student-contributions-field student-contributions-field--full'
+          }
+        >
+          <label
+            className="student-contributions-field__label"
+            htmlFor="descripcion-aportacion"
+          >
+            Descripción{' '}
+            <span
+              className="student-contributions-field__required"
+              aria-hidden="true"
+            >
+              *
+            </span>
+          </label>
+
+          <textarea
+            id="descripcion-aportacion"
+            className="student-contributions-textarea"
+            name="descripcion"
+            rows="3"
+            value={
+              formulario
+                .descripcion
+            }
+            disabled={enviando}
+            aria-invalid={
+              Boolean(
                 erroresFormulario
-                  .numeroReferencia
-                  ? 'error-numero-referencia-aportacion'
-                  : 'ayuda-numero-referencia-aportacion'
-              }
-              placeholder="Ejemplo: AP-2026-0004"
-              onChange={onCambioCampo}
-            />
-
-            {erroresFormulario
-              .numeroReferencia ? (
-              <p
-                id="error-numero-referencia-aportacion"
-                className="student-contributions-field__error"
-                role="alert"
-              >
-                <CircleAlert
-                  aria-hidden="true"
-                />
-
-                <span>
-                  {
-                    erroresFormulario
-                      .numeroReferencia
-                  }
-                </span>
-              </p>
-            ) : (
-              <p
-                id="ayuda-numero-referencia-aportacion"
-                className="student-contributions-field__help"
-              >
-                Debe coincidir con
-                la referencia visible
-                en el comprobante.
-              </p>
-            )}
-          </div>
-
-          <div
-            className={
+                  .descripcion,
+              )
+            }
+            aria-describedby={
               erroresFormulario
                 .descripcion
-                ? 'student-contributions-field student-contributions-field--full student-contributions-field--invalid'
-                : 'student-contributions-field student-contributions-field--full'
+                ? 'error-descripcion-aportacion'
+                : 'ayuda-descripcion-aportacion'
             }
-          >
-            <label htmlFor="descripcion-aportacion">
-              Descripción
-            </label>
+            placeholder="Describe brevemente a qué corresponde el comprobante."
+            onChange={onCambioCampo}
+          />
 
-            <textarea
-              id="descripcion-aportacion"
-              className="student-contributions-textarea"
-              name="descripcion"
-              rows="4"
-              value={
-                formulario
-                  .descripcion
-              }
-              disabled={enviando}
-              aria-invalid={
-                Boolean(
+          {erroresFormulario
+            .descripcion ? (
+            <p
+              id="error-descripcion-aportacion"
+              className="student-contributions-field__error"
+              role="alert"
+            >
+              <CircleAlert
+                aria-hidden="true"
+              />
+
+              <span>
+                {
                   erroresFormulario
-                    .descripcion,
-                )
-              }
-              aria-describedby={
-                erroresFormulario
-                  .descripcion
-                  ? 'error-descripcion-aportacion'
-                  : 'ayuda-descripcion-aportacion'
-              }
-              placeholder="Describe brevemente a qué corresponde el comprobante."
-              onChange={onCambioCampo}
-            />
-
-            {erroresFormulario
-              .descripcion ? (
-              <p
-                id="error-descripcion-aportacion"
-                className="student-contributions-field__error"
-                role="alert"
-              >
-                <CircleAlert
-                  aria-hidden="true"
-                />
-
-                <span>
-                  {
-                    erroresFormulario
-                      .descripcion
-                  }
-                </span>
-              </p>
-            ) : (
-              <p
-                id="ayuda-descripcion-aportacion"
-                className="student-contributions-field__help"
-              >
-                No es necesario indicar
-                la cantidad de meses pagados;
-                el administrador lo
-                establecerá conforme al monto que aparezca
-                en el comprobante.
-              </p>
-            )}
-          </div>
-
-          <div className="student-contributions-field--full">
-            <SelectorComprobante
-              tipo="pdf"
-              archivo={formulario.archivo}
-              error={
-                erroresFormulario.archivo
-              }
-              deshabilitado={enviando}
-              onSeleccionar={
-                onSeleccionarArchivo
-              }
-              onQuitar={onQuitarArchivo}
-              onError={onErrorArchivo}
-            />
-          </div>
-
-          <div className="student-contributions-field--full">
-            <SelectorComprobante
-              tipo="imagen"
-              archivo={
-                formulario.archivoImagen
-              }
-              error={
-                erroresFormulario.archivoImagen
-              }
-              deshabilitado={enviando}
-              onSeleccionar={
-                onSeleccionarImagen
-              }
-              onQuitar={onQuitarImagen}
-              onError={onErrorImagen}
-            />
-          </div>
+                    .descripcion
+                }
+              </span>
+            </p>
+          ) : (
+            <p
+              id="ayuda-descripcion-aportacion"
+              className="student-contributions-field__help"
+            >
+              No es necesario indicar
+              la cantidad de meses pagados;
+              el administrador lo
+              establecerá conforme al monto que aparezca
+              en el comprobante.
+            </p>
+          )}
         </div>
 
-        {errorGeneral && (
-          <div
-            className="student-contributions-form-error"
-            role="alert"
-          >
-            <CircleAlert aria-hidden="true" />
+        <div className="student-contributions-field--full">
+          <SelectorComprobante
+            archivo={formulario.archivo}
+            error={
+              erroresFormulario.archivo
+            }
+            deshabilitado={enviando}
+            onSeleccionar={
+              onSeleccionarArchivo
+            }
+            onQuitar={onQuitarArchivo}
+            onError={onErrorArchivo}
+          />
+        </div>
+      </div>
 
-            <span>{errorGeneral}</span>
-          </div>
+      {errorGeneral && (
+        <div
+          className="student-contributions-form-error"
+          role="alert"
+        >
+          <CircleAlert aria-hidden="true" />
+
+          <span>{errorGeneral}</span>
+        </div>
+      )}
+
+      <InformacionAntesDeEnviar />
+
+      <p className="student-contributions-submit-note">
+        Los campos marcados con{' '}
+        <span aria-hidden="true">*</span> son obligatorios.
+        La aportación quedará
+        pendiente hasta que un
+        administrador la revise.
+      </p>
+    </form>
+  )
+}
+
+/*
+ * Footer fijo del modal: Cancelar y Enviar.
+ *
+ * Los botones se asocian al formulario mediante `form` porque el
+ * footer vive fuera del body scrollable.
+ */
+function AccionesFormularioAportacion({
+  enviando,
+  onCancelar,
+}) {
+  return (
+    <footer className="student-contributions-form-actions">
+      <button
+        className="student-contributions-button student-contributions-button--secondary"
+        type="button"
+        disabled={enviando}
+        onClick={onCancelar}
+      >
+        Cancelar
+      </button>
+
+      <button
+        className="student-contributions-button student-contributions-button--primary"
+        type="submit"
+        form="formulario-aportacion"
+        disabled={enviando}
+        aria-busy={enviando}
+      >
+        {enviando ? (
+          <Clock3
+            aria-hidden="true"
+            className="student-contributions-spinner"
+          />
+        ) : (
+          <Send aria-hidden="true" />
         )}
 
-        <div className="student-contributions-form-actions">
-          <button
-            className="student-contributions-button student-contributions-button--secondary"
-            type="button"
-            disabled={enviando}
-            onClick={onCancelar}
-          >
-            Cancelar
-          </button>
-
-          <button
-            className="student-contributions-button student-contributions-button--primary"
-            type="submit"
-            disabled={enviando}
-          >
-            {enviando ? (
-              <Clock3 aria-hidden="true" />
-            ) : (
-              <Send aria-hidden="true" />
-            )}
-
-            {enviando
-              ? 'Enviando...'
-              : 'Enviar aportación'}
-          </button>
-        </div>
-
-        <p className="student-contributions-submit-note">
-          La aportación quedará
-          pendiente hasta que un
-          administrador la revise.
-        </p>
-      </form>
-    </>
+        {enviando
+          ? 'Enviando...'
+          : 'Enviar aportación'}
+      </button>
+    </footer>
   )
 }
 
@@ -1104,30 +1160,43 @@ function FormularioAportacion({
  * Modal accesible basado en portal nativo. En móvil se presenta
  * como bottom sheet (ver Contributions.css) y en escritorio como
  * diálogo centrado.
+ *
+ * El formulario se renderiza como hijo del portal directamente,
+ * de modo que teclear en los campos no desmonta el input.
  */
 function ModalAportacion({
   abierto,
   enviando,
   onCerrar,
+  onCancelar,
   children,
 }) {
   const contenidoRef =
     useRef(null)
 
-  const [nodoMontaje, setNodoMontaje] =
-    useState(null)
+  /*
+   * `onCerrar` se guarda en un ref para que el efecto de abajo no
+   * dependa de una función que cambia de identidad en cada render
+   * del padre (cada tecla en un input provoca un render). Si el efecto
+   * se relanzara en cada render, su `focus()` robaría el foco al campo.
+   */
+  const onCerrarRef =
+    useRef(onCerrar)
+
+  const enviandoRef =
+    useRef(enviando)
 
   useEffect(() => {
-    setNodoMontaje(
-      typeof document !== 'undefined'
-        ? document.body
-        : null,
-    )
-  }, [])
+    onCerrarRef.current = onCerrar
+    enviandoRef.current = enviando
+  }, [onCerrar, enviando])
 
   /*
    * Cierra con Escape (salvo mientras se envía), enfoca el
    * modal al abrir y bloquea el scroll del documento.
+   *
+   * Solo depende de `abierto`: el foco del contenedor se aplica
+   * al abrir, no en cada cambio del formulario.
    */
   useEffect(() => {
     if (!abierto) {
@@ -1137,9 +1206,9 @@ function ModalAportacion({
     function manejarTecla(evento) {
       if (
         evento.key === 'Escape' &&
-        !enviando
+        !enviandoRef.current
       ) {
-        onCerrar()
+        onCerrarRef.current()
       }
     }
 
@@ -1154,10 +1223,7 @@ function ModalAportacion({
     document.body.style.overflow =
       'hidden'
 
-    const elementoFoco =
-      contenidoRef.current
-
-    elementoFoco?.focus()
+    contenidoRef.current?.focus()
 
     return () => {
       document.removeEventListener(
@@ -1168,9 +1234,9 @@ function ModalAportacion({
       document.body.style.overflow =
         scrollPrevio
     }
-  }, [abierto, enviando, onCerrar])
+  }, [abierto])
 
-  if (!abierto || !nodoMontaje) {
+  if (!abierto || typeof document === 'undefined') {
     return null
   }
 
@@ -1196,23 +1262,41 @@ function ModalAportacion({
           aria-hidden="true"
         />
 
-        <button
-          className="student-contributions-dialog__close"
-          type="button"
-          disabled={enviando}
-          aria-label="Cerrar formulario"
-          title="Cerrar"
-          onClick={onCerrar}
-        >
-          <X aria-hidden="true" />
-        </button>
+        <header className="student-contributions-dialog__header">
+          <div className="student-contributions-dialog__heading">
+            <h2 id="titulo-dialog-aportacion">
+              Enviar aportación
+            </h2>
+
+            <p id="descripcion-dialog-aportacion">
+              Completa los datos y adjunta el
+              comprobante en formato PDF o imagen.
+            </p>
+          </div>
+
+          <button
+            className="student-contributions-dialog__close"
+            type="button"
+            disabled={enviando}
+            aria-label="Cerrar formulario"
+            title="Cerrar"
+            onClick={onCerrar}
+          >
+            <X aria-hidden="true" />
+          </button>
+        </header>
 
         <div className="student-contributions-dialog__body">
           {children}
         </div>
+
+        <AccionesFormularioAportacion
+          enviando={enviando}
+          onCancelar={onCancelar}
+        />
       </div>
     </div>,
-    nodoMontaje,
+    document.body,
   )
 }
 
@@ -1628,19 +1712,13 @@ function Contributions() {
     )
 
     setErrorGeneral('')
-  }
 
-  function seleccionarImagen(
-    archivo,
-  ) {
-    setFormulario(
-      (formularioActual) => ({
-        ...formularioActual,
-        archivoImagen: archivo,
+    setErroresFormulario(
+      (erroresActuales) => ({
+        ...erroresActuales,
+        archivo: '',
       }),
     )
-
-    setErrorGeneral('')
   }
 
   function establecerErrorArchivo(
@@ -1654,17 +1732,6 @@ function Contributions() {
     )
   }
 
-  function establecerErrorImagen(
-    mensaje,
-  ) {
-    setErroresFormulario(
-      (erroresActuales) => ({
-        ...erroresActuales,
-        archivoImagen: mensaje,
-      }),
-    )
-  }
-
   function quitarArchivo() {
     setFormulario(
       (formularioActual) => ({
@@ -1674,17 +1741,6 @@ function Contributions() {
     )
 
     establecerErrorArchivo('')
-  }
-
-  function quitarImagen() {
-    setFormulario(
-      (formularioActual) => ({
-        ...formularioActual,
-        archivoImagen: null,
-      }),
-    )
-
-    establecerErrorImagen('')
   }
 
   /*
@@ -1711,66 +1767,38 @@ function Contributions() {
   /*
    * Valida los campos aceptados por POST /aportaciones.
    *
-   * El backend exige al menos un comprobante: PDF, imagen o ambos.
+   * - Número de referencia: opcional.
+   * - Descripción: obligatoria.
+   * - Comprobante: obligatorio (PDF o imagen, máximo 10 MB).
    */
   function validarFormulario() {
     const nuevosErrores =
       crearErroresIniciales()
-
-    const numeroReferencia =
-      prepararTexto(
-        formulario
-          .numeroReferencia,
-      )
 
     const descripcion =
       prepararTexto(
         formulario.descripcion,
       )
 
-    if (!numeroReferencia) {
-      nuevosErrores
-        .numeroReferencia =
-        'Ingresa el número de referencia.'
-    }
-
     if (!descripcion) {
       nuevosErrores.descripcion =
         'Escribe una descripción para la aportación.'
     }
 
-    if (
-      !formulario.archivo &&
-      !formulario.archivoImagen
-    ) {
+    if (!formulario.archivo) {
       nuevosErrores.archivo =
         'Adjunta el comprobante en PDF o en imagen.'
     } else {
-      if (formulario.archivo) {
-        try {
-          validarComprobantePdf(
-            formulario.archivo,
-          )
-        } catch (error) {
-          nuevosErrores.archivo =
-            error instanceof Error
-              ? error.message
-              : 'Selecciona un comprobante PDF válido.'
-        }
-      }
-
-      if (formulario.archivoImagen) {
-        try {
-          validarComprobante(
-            formulario.archivoImagen,
-            'imagen',
-          )
-        } catch (error) {
-          nuevosErrores.archivoImagen =
-            error instanceof Error
-              ? error.message
-              : 'Selecciona una imagen válida.'
-        }
+      try {
+        // Detecta automáticamente PDF o imagen.
+        validarComprobante(
+          formulario.archivo,
+        )
+      } catch (error) {
+        nuevosErrores.archivo =
+          error instanceof Error
+            ? error.message
+            : 'Selecciona un comprobante válido (PDF o imagen).'
       }
     }
 
@@ -1779,21 +1807,17 @@ function Contributions() {
     )
 
     return (
-      !nuevosErrores
-        .numeroReferencia &&
       !nuevosErrores.descripcion &&
-      !nuevosErrores.archivo &&
-      !nuevosErrores.archivoImagen
+      !nuevosErrores.archivo
     )
   }
 
   /*
    * Envía exclusivamente:
    *
-   * - num_referencia
+   * - num_referencia (opcional; no se envía si está vacío)
    * - descripcion
-   * - archivo_pdf (opcional)
-   * - archivo_imagen (opcional)
+   * - archivo_pdf O archivo_imagen (un único comprobante según su tipo)
    */
   async function enviarAportacion(
     evento,
@@ -1810,21 +1834,32 @@ function Contributions() {
     setEnviando(true)
     setErrorGeneral('')
 
+    const comprobante =
+      validarComprobante(
+        formulario.archivo,
+      )
+
     try {
       const nuevaAportacion =
         await registrarAportacionEstudiante({
           numeroReferencia:
-            formulario
-              .numeroReferencia,
+            prepararTexto(
+              formulario
+                .numeroReferencia,
+            ),
 
           descripcion:
             formulario.descripcion,
 
           archivoPdf:
-            formulario.archivo,
+            comprobante.tipo === 'pdf'
+              ? formulario.archivo
+              : null,
 
           archivoImagen:
-            formulario.archivoImagen,
+            comprobante.tipo === 'imagen'
+              ? formulario.archivo
+              : null,
         })
 
       setAportaciones(
@@ -2267,6 +2302,7 @@ function Contributions() {
             abierto={formularioAbierto}
             enviando={enviando}
             onCerrar={cerrarFormulario}
+            onCancelar={cancelarFormulario}
           >
             <FormularioAportacion
               formulario={formulario}
@@ -2275,16 +2311,10 @@ function Contributions() {
               enviando={enviando}
               onCambioCampo={manejarCambioCampo}
               onSeleccionarArchivo={seleccionarArchivo}
-              onSeleccionarImagen={seleccionarImagen}
               onErrorArchivo={establecerErrorArchivo}
-              onErrorImagen={establecerErrorImagen}
               onQuitarArchivo={quitarArchivo}
-              onQuitarImagen={quitarImagen}
-              onCancelar={cancelarFormulario}
               onEnviar={enviarAportacion}
             />
-
-            <InformacionAntesDeEnviar />
           </ModalAportacion>
         </main>
 
